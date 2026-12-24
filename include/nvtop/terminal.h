@@ -22,7 +22,9 @@
 #ifndef NVTOP_TERMINAL_H_
 #define NVTOP_TERMINAL_H_
 
+#ifndef _WIN32
 #include <langinfo.h>
+#endif
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,8 +33,12 @@
 // Whether the locale encodes characters in UTF-8, which the Unicode glyphs
 // need.
 static inline bool nvtop_locale_is_utf8(void) {
+#ifdef _WIN32
+  return true; // As main() sets the locale and the console
+#else
   const char *codeset = nl_langinfo(CODESET);
   return codeset && (strcasecmp(codeset, "UTF-8") == 0 || strcasecmp(codeset, "UTF8") == 0);
+#endif
 }
 
 // Whether the terminal is the Linux virtual console, whose fonts only have a

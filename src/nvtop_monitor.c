@@ -27,6 +27,7 @@
 #include "nvtop/interface_options.h"
 #include "nvtop/json/nvtop_json.h"
 #include "nvtop/nvtop_modes.h"
+#include "nvtop/table_writer.h"
 #include "nvtop/time.h"
 
 #include <fcntl.h>
@@ -54,7 +55,13 @@ static FILE *open_snapshot_output(void) {
   // Keep diagnostics from SDKs on stderr, including logs from asynchronous
   // workers. Snapshot JSON uses the saved stream for the entire backend
   // lifetime; never switch stdout around individual queries or writes.
-  if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) {
+#ifndef _WIN32
+  if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) {
+    fclose(output);
+    return NULL;
+  }
+#endif
+  if (dup2(STDERR_FILENO, STDOUT_FILENO) < 0) {
     fclose(output);
     return NULL;
   }
@@ -85,9 +92,16 @@ static void raise_open_files_limit(void) {
 #endif
 }
 
-// -s writes one JSON text. -l writes a JSON text sequence (RFC 7464).
+// -T writes a table, -s one JSON text. -l writes a JSON text sequence (RFC 7464).
 static void write_snapshot(FILE *output, const char *host, struct list_head *devices,
                            const struct nvtop_cli_options *cli) {
+  if (cli->show_table) {
+    const struct nvtop_table_options options = {.fahrenheit = cli->use_fahrenheit,
+                                                .hide_processes = cli->hide_processes,
+                                                .process_filter = &cli->process_filter};
+    print_table(output, host, time(NULL), devices, &options);
+    return;
+  }
   // As run_snapshot_mode waits between two snapshots of -l
   struct snapshot_time time =
       snapshot_time_now(cli->loop_snapshot ? (unsigned)(cli->update_interval_set ? cli->update_interval : 100) : 0);
@@ -95,6 +109,17 @@ static void write_snapshot(FILE *output, const char *host, struct list_head *dev
     print_snapshot_record(output, &time, host, devices, cli->hide_processes, &cli->process_filter);
   else
     print_snapshot(output, &time, host, devices, cli->hide_processes, &cli->process_filter);
+}
+
+// The table is for people, who want every value: the power and the clock of
+// Apple GPUs take a second to measure
+int run_table_mode(const struct nvtop_cli_options *cli) {
+  struct nvtop_cli_options table = *cli;
+  if (!table.update_interval_set) {
+    table.update_interval_set = true;
+    table.update_interval = 1100;
+  }
+  return run_snapshot_mode(&table);
 }
 
 // Print the stats of the devices as JSON, once (-s) or at every interval (-l)

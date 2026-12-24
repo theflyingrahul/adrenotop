@@ -1,0 +1,38 @@
+# nvtop on a Snapdragon X2 (Adreno X2-85): Linux, macOS and Windows
+
+One tool on the three systems of the HP OmniBook 5. `nvtop` is the live view, `nvtop -T` prints a table once, like
+`nvidia-smi`, and `nvtop -s` the same as JSON. A value without a source is `N/A` in the table and absent in the JSON.
+
+| | Linux (`msm`) | macOS (the Adreno driver of xnu-msm) | Windows |
+|---|---|---|---|
+| Load | sum of the processes' `drm-engine-gpu` | `PerformanceStatistics`, `Device Utilization %`: the time that packages were on the ring, of the last second | counter `GPU Engine`, the busiest engine |
+| Clock | devfreq `cur_freq` | `Core Clock(MHz)`: what the GMU was last asked for, 0 while the GPU is off | `D3DKMTQueryAdapterInfo`, node 0 |
+| Temperature | the hottest `gpu*` thermal zone | mean of the SMC keys `Tg..`, else `Temperature(C)` | ACPI zone `QCOM0F91` ("GPU Thermal Zone") |
+| Power | powercap zone `igpu` of `qcom_spel`; root only, see below | IOReport `Energy Model` / `GPU Energy` | counter `Energy Meter(gpu)` |
+| Fan | N/A | SMC key `F0Ac`, the machine's only fan | N/A |
+| Memory in use | the processes' resident memory, shared buffers once | `Alloc system memory` | counter `GPU Adapter Memory` |
+| Load of a process | `drm-engine-gpu` | `AppUsage`, `accumulatedGPUTime` | counter `GPU Engine` |
+| Memory of a process | `drm-resident-memory` | `ResourceBytes` + `SurfaceBytes` of its client | counter `GPU Process Memory` |
+
+The power is the SoC's own count of energy (SPEL) in all three cases.
+
+## Power on Linux without root
+
+The kernel lets only root read `energy_uj`, since a fast energy counter can give away what other programs compute. Who
+accepts that on a machine of one person can allow it for the GPU alone (a proposal, not tried on the laptop yet):
+
+```
+SUBSYSTEM=="powercap", KERNEL=="qcom-spel:*", ATTR{name}=="igpu", RUN+="/bin/chmod 0444 /sys%p/energy_uj"
+```
+
+## Building
+
+- Linux: as in the README. For the Adreno alone, turn the other backends off (`-DNVIDIA_SUPPORT=OFF` and so on).
+- Windows: MSYS2, `clangarm64` (or `clang64`), packages `clang cmake ninja ncurses`: `cmake -S . -B build -G Ninja && ninja -C build`.
+  `build/src/nvtop.exe` runs without MSYS2. No replay mode, and "Kill" only ends a process.
+- macOS: as in the README, or cross-built on Linux with `clang -target arm64-apple-macosx13.0`, the macOS SDK and ld64.
+
+## Tests
+
+`tests/msmTreeTests.py` runs nvtop on made-up files of the `msm` driver in a mount namespace (`ctest -R Msm`), and
+`tests/tableTests.c` checks the table.

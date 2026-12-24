@@ -53,6 +53,7 @@ struct nvtop_cli_options {
   bool dynamic_memory_units;
   bool show_snapshot;
   bool loop_snapshot;
+  bool show_table;
   char *replay_path; // Path of the snapshots to show, "-" for stdin
   char *custom_config_file_path;
   char *filter_user;
@@ -90,6 +91,8 @@ void handle_pending_resize(struct nvtop_interface *interface);
 // nvtop_monitor.c: the stats of the local devices as JSON, once (-s) or at
 // every interval (-l)
 int run_snapshot_mode(const struct nvtop_cli_options *cli);
+// nvtop_monitor.c: the stats of the local devices as a table, once (-T)
+int run_table_mode(const struct nvtop_cli_options *cli);
 // nvtop_monitor.c: the ncurses interface monitoring the local devices
 int run_interactive_mode(const struct nvtop_cli_options *cli);
 // nvtop_replay.c: the interface, showing the devices of the snapshots read

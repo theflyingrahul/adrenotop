@@ -87,6 +87,7 @@ static const char helpstring[] = "Usage: nvtop [options]\n"
                                  "  -U, --hide-user=NAMES       Hide these users' processes (comma separated)\n"
                                  "\n"
                                  "Output and replay:\n"
+                                 "  -T, --table                 Print the devices and processes once, as text\n"
                                  "  -s, --snapshot              Print one JSON snapshot and exit\n"
                                  "  -l, --loop                  Write JSON snapshots continuously (RFC 7464)\n"
                                  "  -R, --replay=PATH           Display a stream written by -l, from a file,\n"
@@ -139,6 +140,7 @@ static const struct option long_opts[] = {
     {.name = "reverse-abs", .has_arg = no_argument, .flag = NULL, .val = 'r'},
     {.name = "legacy-plot", .has_arg = no_argument, .flag = NULL, .val = 'L'},
     {.name = "legacy-bars", .has_arg = no_argument, .flag = NULL, .val = 'B'},
+    {.name = "table", .has_arg = no_argument, .flag = NULL, .val = 'T'},
     {.name = "snapshot", .has_arg = no_argument, .flag = NULL, .val = 's'},
     {.name = "loop", .has_arg = no_argument, .flag = NULL, .val = 'l'},
     {.name = "replay", .has_arg = required_argument, .flag = NULL, .val = 'R'},
@@ -150,7 +152,7 @@ static const struct option long_opts[] = {
     {0, 0, 0, 0},
 };
 
-static const char opts[] = "hvd:c:CfE:pPrislR:XuMLBt:U:";
+static const char opts[] = "hvd:c:CfE:pPriTslR:XuMLBt:U:";
 
 static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *cli) {
   *cli = (struct nvtop_cli_options){
@@ -249,6 +251,9 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
     case 'B':
       cli->legacy_bars = true;
       break;
+    case 'T':
+      cli->show_table = true;
+      break;
     case 's':
       cli->show_snapshot = true;
       break;
@@ -337,11 +342,29 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       exit(EXIT_FAILURE);
     }
   }
-  if (cli->replay_path && (cli->show_snapshot || cli->loop_snapshot)) {
-    fprintf(stderr, "nvtop: --replay shows the snapshots in the interface, it cannot be combined with -s or -l\n");
+  if (cli->replay_path && (cli->show_snapshot || cli->loop_snapshot || cli->show_table)) {
+    fprintf(stderr, "nvtop: --replay shows the snapshots in the interface, it cannot be combined with -s, -l or -T\n");
+    exit(EXIT_FAILURE);
+  }
+  if (cli->show_table && (cli->show_snapshot || cli->loop_snapshot)) {
+    fprintf(stderr, "nvtop: --table writes text, it cannot be combined with the JSON of -s and -l\n");
     exit(EXIT_FAILURE);
   }
 }
+
+#ifdef _WIN32
+static void install_signal_handlers(void) {
+  signal(SIGINT, exit_handler);
+  signal(SIGTERM, exit_handler);
+}
+
+// Windows has no signal for it: the size of the console is asked for
+static void look_for_resize(void) {
+  if (nvtop_windows_console_resized())
+    signal_resize_win = 1;
+}
+#else
+static void look_for_resize(void) {}
 
 static void install_signal_handlers(void) {
   struct sigaction siga;
@@ -368,6 +391,8 @@ static void install_signal_handlers(void) {
     exit(EXIT_FAILURE);
   }
 }
+
+#endif
 
 // Load the saved preferences of the devices, then apply the command line on
 // top of them
@@ -486,6 +511,7 @@ void handle_input_key(int input_char, struct nvtop_interface *interface) {
 // Resize the windows after SIGWINCH, or after SIGCONT since the terminal may
 // have changed while stopped
 void handle_pending_resize(struct nvtop_interface *interface) {
+  look_for_resize();
   if (signal_resize_win) {
     signal_resize_win = 0;
     update_window_size_to_terminal_size(interface);
@@ -497,7 +523,12 @@ void handle_pending_resize(struct nvtop_interface *interface) {
 }
 
 int main(int argc, char **argv) {
+#ifdef _WIN32
+  nvtop_windows_console_utf8();
+  (void)setlocale(LC_CTYPE, ".UTF8");
+#else
   (void)setlocale(LC_CTYPE, "");
+#endif
 
   struct nvtop_cli_options cli;
   parse_command_line(argc, argv, &cli);
@@ -506,6 +537,8 @@ int main(int argc, char **argv) {
   setenv("ESCDELAY", "10", 1);
   install_signal_handlers();
 
+  if (cli.show_table)
+    return run_table_mode(&cli);
   if (cli.show_snapshot || cli.loop_snapshot)
     return run_snapshot_mode(&cli);
   if (cli.replay_path)

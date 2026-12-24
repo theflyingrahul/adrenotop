@@ -28,6 +28,9 @@ if(UNIX AND NOT APPLE)
   set(nvtop_process_info_sources get_process_info_linux.c extract_processinfo_fdinfo.c)
 elseif(APPLE)
   set(nvtop_process_info_sources get_process_info_mac.c get_process_info_mac_utils.c extract_processinfo_mac.c)
+elseif(WIN32)
+  # extract_processinfo_mac.c is the one without fdinfo
+  set(nvtop_process_info_sources get_process_info_windows.c extract_processinfo_mac.c)
 endif()
 
 # Reading back the snapshots of nvtop -l, for the replay mode
@@ -41,7 +44,13 @@ if(compiler_has_Wno_float_equal)
   set_source_files_properties(json/cJSON.c PROPERTIES COMPILE_OPTIONS -Wno-float-equal)
 endif()
 
-add_executable(nvtop nvtop.c nvtop_monitor.c nvtop_replay.c ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
+# The replay reads named pipes and waits on them as POSIX has it
+if(WIN32)
+  set(nvtop_replay_sources nvtop_replay_none.c)
+else()
+  set(nvtop_replay_sources nvtop_replay.c)
+endif()
+add_executable(nvtop nvtop.c nvtop_monitor.c table_writer.c ${nvtop_replay_sources} ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
 
 if(NVTOP_BUILD_LAYOUT_PREVIEW)
   add_executable(nvtop-layout-preview
@@ -198,6 +207,20 @@ if(APPLE_SUPPORT)
     "-framework Foundation"
     "-framework QuartzCore"
     "-framework IOKit")
+endif()
+
+if(WINDOWS_SUPPORT)
+  target_sources(nvtop PRIVATE extract_gpuinfo_windows.c)
+  # MSYS2 keeps ncurses.h in a directory of its own
+  find_path(NCURSES_DIRECTORY ncurses.h PATH_SUFFIXES ncursesw ncurses REQUIRED)
+  target_include_directories(nvtop PRIVATE ${NCURSES_DIRECTORY})
+  target_compile_options(nvtop PRIVATE -include ${PROJECT_SOURCE_DIR}/include/nvtop/windows_compat.h)
+  target_compile_definitions(nvtop PRIVATE _WIN32_WINNT=0x0A00 UNICODE NCURSES_STATIC __USE_MINGW_ANSI_STDIO=1)
+  target_link_libraries(nvtop PRIVATE pdh cfgmgr32 psapi advapi32 user32 winpthread)
+  set_source_files_properties(get_process_info_windows.c extract_gpuinfo_windows.c
+    PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
+  # One file that runs without the MSYS2 it was built with
+  target_link_options(nvtop PRIVATE -static)
 endif()
 
 if (PANFROST_SUPPORT)

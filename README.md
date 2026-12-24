@@ -297,6 +297,9 @@ nvtop --help
 man nvtop
 ```
 
+`nvtop --table` (`-T`) prints the devices and their processes once, as a text
+table of 80 columns.
+
 For scripting, `nvtop --snapshot` (`-s`) prints a JSON snapshot and
 `nvtop --loop` (`-l`) prints snapshots repeatedly, as a JSON text sequence
 (RFC 7464): each snapshot is between two record separators (RS, `0x1E`), which
@@ -545,6 +548,17 @@ requires Linux 6.0 or newer.
 
 The GPU temperature is the hottest of the GPU thermal zones. It turns yellow and
 red as it nears the point where the kernel starts throttling the GPU.
+
+On Snapdragon X2, the power comes from the `qcom_spel` driver, whose counter
+only root can read by default. [Snapdragon X2](docs/snapdragon-x2.md) has the
+sources of every value there, on Linux, macOS and Windows.
+
+### Windows
+
+Every GPU of the machine is shown through the counters of the Windows graphics
+kernel, as in Task Manager. Drivers differ in what they report: the temperature
+and the fan speed are missing with many of them. Building needs MSYS2; see
+[Snapdragon X2](docs/snapdragon-x2.md#building).
 
 ### Qualcomm AI accelerators
 

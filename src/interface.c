@@ -2742,6 +2742,11 @@ static void draw_processes(struct list_head *devices, struct nvtop_interface *in
   free_all_processes(&all_procs);
 }
 
+#ifdef _WIN32
+// Windows has no signals to send: a process can only be ended
+static const char *signalNames[] = {"Cancel", "End the process"};
+static const int signalValues[ARRAY_SIZE(signalNames)] = {-1, SIGTERM};
+#else
 static const char *signalNames[] = {
     "Cancel",  "SIGHUP",    "SIGINT",  "SIGQUIT",  "SIGILL",  "SIGTRAP", "SIGABRT", "SIGBUS",
     "SIGFPE",  "SIGKILL",   "SIGUSR1", "SIGSEGV",  "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM",
@@ -2759,6 +2764,7 @@ static const int signalValues[ARRAY_SIZE(signalNames)] = {
     SIGSEGV, SIGUSR2, SIGPIPE, SIGALRM,   SIGTERM, SIGCHLD,  SIGCONT, SIGSTOP, SIGTSTP, SIGTTIN, SIGTTOU,
     SIGURG,  SIGXCPU, SIGXFSZ, SIGVTALRM, SIGPROF, SIGWINCH, SIGIO,   SIGPWR,  SIGSYS,
 };
+#endif
 
 static const size_t nvtop_num_signals = ARRAY_SIZE(signalNames) - 1;
 

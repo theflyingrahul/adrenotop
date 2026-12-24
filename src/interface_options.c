@@ -46,6 +46,10 @@ static const char *default_config_path(void) {
   if (!xdg_config_dir) {
     // XDG config dir not set, default to $HOME/.config
     xdg_config_dir = getenv("HOME");
+#ifdef _WIN32
+    if (!xdg_config_dir)
+      xdg_config_dir = getenv("USERPROFILE");
+#endif
     if (!xdg_config_dir)
             return NULL;
     conf_path_length = sizeof(config_conf_path);
@@ -903,10 +907,27 @@ static char *interface_options_text(unsigned dev_count, const nvtop_interface_op
                                     const struct nvtop_config_state *state) {
   char *text = NULL;
   size_t length;
+#ifdef _WIN32
+  // Through a file, as there are no streams to memory
+  FILE *memory = tmpfile();
+  if (!memory)
+    return NULL;
+  write_interface_options(memory, dev_count, options, state);
+  const long size = ftell(memory);
+  length = size > 0 ? (size_t)size : 0;
+  text = calloc(1, length + 1);
+  rewind(memory);
+  if (!text || fread(text, 1, length, memory) != length) {
+    fclose(memory);
+    free(text);
+    return NULL;
+  }
+#else
   FILE *memory = open_memstream(&text, &length);
   if (!memory)
     return NULL;
   write_interface_options(memory, dev_count, options, state);
+#endif
   if (fclose(memory) != 0) {
     free(text);
     return NULL;

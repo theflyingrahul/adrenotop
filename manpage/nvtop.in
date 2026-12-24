@@ -333,6 +333,10 @@ Show only this user's processes.
 Hide these users' processes; separate names with commas.
 .SS Output and replay
 .TP
+.B \-T, \-\-table
+Print the devices and their processes once, as a text table of 80 columns, and
+exit. It measures for 1.1 seconds; use \fB\-d\fR to change it.
+.TP
 .B \-s, \-\-snapshot
 Print one JSON snapshot and exit.
 .TP

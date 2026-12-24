@@ -27,6 +27,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
+if(WIN32)
+  # The static library, not the import library of the DLL (libncursesw.dll.a)
+  set(CMAKE_FIND_LIBRARY_SUFFIXES .a)
+endif()
 set(CURSES_NEED_NCURSES TRUE)
 # Try to find ncurses with unicode support first
 set(CURSES_NEED_WIDE TRUE)
@@ -104,6 +108,9 @@ endif()
 # backend, and a new backend enabled in the else() branch stays off for them.
 if(APPLE)
   set(APPLE_SUPPORT_DEFAULT ON)
+elseif(WIN32)
+  # Every GPU through the graphics kernel, which knows no other backend's device
+  set(WINDOWS_SUPPORT_DEFAULT ON)
 elseif(ASCEND_SUPPORT)
   # An Ascend build only monitors Ascend devices
   set(ASCEND_SUPPORT_DEFAULT ON)
@@ -160,6 +167,7 @@ option(RADEON_SUPPORT "Build support for ATI/AMD GPUs through radeon driver" ${R
 option(INTEL_SUPPORT "Build support for Intel GPUs through i915 or xe driver" ${INTEL_SUPPORT_DEFAULT})
 option(MSM_SUPPORT "Build support for Adreno GPUs through msm driver" ${MSM_SUPPORT_DEFAULT})
 option(APPLE_SUPPORT "Build support for Apple GPUs through Metal" ${APPLE_SUPPORT_DEFAULT})
+option(WINDOWS_SUPPORT "Build support for the GPUs of Windows through its graphics kernel" ${WINDOWS_SUPPORT_DEFAULT})
 option(PANFROST_SUPPORT "Build support for Mali GPUs through panfrost driver" ${PANFROST_SUPPORT_DEFAULT})
 option(PANTHOR_SUPPORT "Build support for Mali GPUs through panthor driver" ${PANTHOR_SUPPORT_DEFAULT})
 option(ASCEND_SUPPORT "Build support for Ascend NPUs through Ascend DCMI" ${ASCEND_SUPPORT_DEFAULT})

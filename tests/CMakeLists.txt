@@ -34,6 +34,40 @@ if(BUILD_TESTING AND PANTHOR_SUPPORT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_mali_profiling_tests(panthor PANTHOR Panthor)
 endif()
 
+if(BUILD_TESTING AND UNIX)
+  add_executable(tableTests tableTests.c
+    ${PROJECT_SOURCE_DIR}/src/process_filter.c
+    ${PROJECT_SOURCE_DIR}/src/extract_gpuinfo.c
+    ${PROJECT_SOURCE_DIR}/src/time.c)
+  target_include_directories(tableTests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include)
+  target_compile_definitions(tableTests PRIVATE _GNU_SOURCE)
+  if(HAS_REALLOCARRAY)
+    target_compile_definitions(tableTests PRIVATE HAS_REALLOCARRAY)
+  endif()
+  set_property(TARGET tableTests PROPERTY C_STANDARD 11)
+  target_compile_options(tableTests PRIVATE -ffunction-sections -fdata-sections)
+  target_link_libraries(tableTests PRIVATE ncurses m)
+  if(NOT APPLE)
+    target_link_options(tableTests PRIVATE -Wl,--gc-sections)
+  endif()
+  add_sanitizers(tableTests)
+  add_test(NAME Table COMMAND tableTests)
+endif()
+
+# nvtop itself on the made-up files of an Adreno, in a mount namespace
+if(BUILD_TESTING AND MSM_SUPPORT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_package(Libdrm REQUIRED)
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+  if(Python3_Interpreter_FOUND)
+    add_library(msmFakeDrm SHARED msmFakeDrm.c)
+    target_include_directories(msmFakeDrm PRIVATE ${Libdrm_INCLUDE_DIRS})
+    set_target_properties(msmFakeDrm PROPERTIES OUTPUT_NAME drm LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/msmFakeDrm)
+    add_test(NAME Msm.tree COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/msmTreeTests.py
+      $<TARGET_FILE:nvtop> ${CMAKE_CURRENT_BINARY_DIR}/msmFakeDrm)
+    set_tests_properties(Msm.tree PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
+endif()
+
 if (BUILD_TESTING AND INTEL_SUPPORT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(Libdrm REQUIRED)
   add_executable(intelTests
@@ -143,6 +177,7 @@ if(BUILD_TESTING AND NVTOP_BUILD_LAYOUT_PREVIEW AND UNIX)
       # Run nvtop's actual CLI and snapshot loop against deterministic devices.
       add_executable(processFilterCliTests processFilterCliFixture.c
         ${PROJECT_SOURCE_DIR}/src/nvtop.c ${PROJECT_SOURCE_DIR}/src/nvtop_monitor.c
+        ${PROJECT_SOURCE_DIR}/src/table_writer.c
         ${PROJECT_SOURCE_DIR}/src/nvtop_replay.c
         ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
         ${interface_runtime_sources})
@@ -170,6 +205,7 @@ endif()
 # accelerator hardware, an SDK service, or wall-clock startup delays.
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(snapshotTests snapshotTests.c
+    ${PROJECT_SOURCE_DIR}/src/table_writer.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
     ${PROJECT_SOURCE_DIR}/src/interface.c
@@ -238,6 +274,7 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # The replay mode without a terminal: matching the devices of the updates,
   # and taking the updates from a pipe or a file
   add_executable(replayTests replayTests.c
+    ${PROJECT_SOURCE_DIR}/src/table_writer.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
     ${PROJECT_SOURCE_DIR}/src/interface.c
