@@ -76,6 +76,15 @@ struct gpu_info_msm {
   unsigned thermal_zones[MSM_MAX_THERMAL_ZONES];
   unsigned thermal_zone_count;
 
+  // The SoC's energy counter of the GPU (qcom_spel): the last reading in
+  // microjoules, and what the counter goes up to before it starts again at 0
+  char energy_path[sizeof("/sys/class/powercap/") + NAME_MAX + sizeof("/energy_uj")];
+  unsigned long long energy, energy_range;
+  nvtop_time energy_time;
+  bool energy_valid;
+  unsigned power_draw;
+  bool power_draw_valid;
+
   struct msm_process_info_cache *last_update_process_cache, *current_update_process_cache; // Cached processes info
 };
 
@@ -521,6 +530,66 @@ static void msm_find_sysfs_paths(struct gpu_info_msm *gpu_info) {
   }
 }
 
+// SoCs with the SPEL block (Snapdragon X2) count the energy of the GPU: the
+// qcom_spel driver has it as the powercap zone "igpu". Only root can read
+// energy_uj unless the system allows it; the power is unknown otherwise.
+static void msm_find_energy_counter(struct gpu_info_msm *gpu_info) {
+  char path[PATH_MAX], buf[64];
+  struct dirent *entry;
+
+  gpu_info->energy_path[0] = '\0';
+  gpu_info->energy_valid = gpu_info->power_draw_valid = false;
+  DIR *dir = opendir("/sys/class/powercap");
+  if (!dir)
+    return;
+  while ((entry = readdir(dir))) {
+    if (strncmp(entry->d_name, "qcom-spel", 9))
+      continue;
+    snprintf(path, sizeof(path), "/sys/class/powercap/%s/name", entry->d_name);
+    if (!msm_read_sysfs(path, buf, sizeof(buf)) || strcmp(buf, "igpu\n"))
+      continue;
+    snprintf(path, sizeof(path), "/sys/class/powercap/%s/max_energy_range_uj", entry->d_name);
+    if (!msm_read_sysfs(path, buf, sizeof(buf)) || sscanf(buf, "%llu", &gpu_info->energy_range) != 1)
+      gpu_info->energy_range = 0;
+    snprintf(gpu_info->energy_path, sizeof(gpu_info->energy_path), "/sys/class/powercap/%s/energy_uj", entry->d_name);
+    break;
+  }
+  closedir(dir);
+}
+
+// The mean power since the last reading, in milliwatts
+static void msm_refresh_power_draw(struct gpu_info_msm *gpu_info) {
+  const uint64_t minimum_interval = UINT64_C(90000000); // The snapshot mode reads every 100 ms
+  char buf[64];
+  unsigned long long energy;
+  nvtop_time now;
+
+  if (!gpu_info->energy_path[0])
+    return;
+  nvtop_get_current_time(&now);
+  const uint64_t elapsed = gpu_info->energy_valid ? nvtop_difftime_u64(gpu_info->energy_time, now) : 0;
+  if (gpu_info->energy_valid && elapsed < minimum_interval)
+    return;
+  if (!msm_read_sysfs(gpu_info->energy_path, buf, sizeof(buf)) || sscanf(buf, "%llu", &energy) != 1) {
+    gpu_info->energy_valid = gpu_info->power_draw_valid = false;
+    return;
+  }
+  gpu_info->power_draw_valid = false;
+  if (gpu_info->energy_valid && (energy >= gpu_info->energy || gpu_info->energy_range > gpu_info->energy)) {
+    const unsigned long long used =
+        energy >= gpu_info->energy ? energy - gpu_info->energy : energy + (gpu_info->energy_range - gpu_info->energy);
+    const double milliwatts = (double)used * 1e6 / (double)elapsed;
+    // A counter that was set back is not a load
+    if (milliwatts < 1e6) {
+      gpu_info->power_draw = (unsigned)(milliwatts + 0.5);
+      gpu_info->power_draw_valid = true;
+    }
+  }
+  gpu_info->energy = energy;
+  gpu_info->energy_time = now;
+  gpu_info->energy_valid = true;
+}
+
 // The lowest "passive" trip point of the GPU thermal zones is where the kernel starts
 // throttling the GPU and the lowest "critical" one where it shuts the system down. The
 // interface shows the hottest zone, so the lowest trip of any zone is the one it reaches first.
@@ -563,6 +632,7 @@ void gpuinfo_msm_populate_static_info(struct gpu_info *_gpu_info) {
   RESET_ALL(static_info->valid);
 
   msm_find_sysfs_paths(gpu_info);
+  msm_find_energy_counter(gpu_info);
   msm_set_temperature_thresholds(gpu_info, static_info);
 
   uint64_t gpuid;
@@ -611,6 +681,10 @@ void gpuinfo_msm_refresh_dynamic_info(struct gpu_info *_gpu_info) {
   if (max_temp != LONG_MIN) {
     SET_GPUINFO_DYNAMIC(dynamic_info, gpu_temp, max_temp > 0 ? max_temp / 1000 : 0);
   }
+
+  msm_refresh_power_draw(gpu_info);
+  if (gpu_info->power_draw_valid)
+    SET_GPUINFO_DYNAMIC(dynamic_info, power_draw, gpu_info->power_draw);
 
   // Mem clock
   // TODO: No way to query.
