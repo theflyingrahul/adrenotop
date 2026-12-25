@@ -8,7 +8,7 @@ One tool on the three systems of the HP OmniBook 5. `nvtop` is the live view, `n
 | Load | sum of the processes' `drm-engine-gpu` | `PerformanceStatistics`, `Device Utilization %`: the time that packages were on the ring, of the last second | counter `GPU Engine`, the busiest engine |
 | Clock | devfreq `cur_freq` | `Core Clock(MHz)`: what the GMU was last asked for, 0 while the GPU is off | `D3DKMTQueryAdapterInfo`, node 0 |
 | Temperature | the hottest `gpu*` thermal zone | mean of the SMC keys `Tg..`, else `Temperature(C)` | ACPI zone `QCOM0F91` ("GPU Thermal Zone") |
-| Power | powercap zone `igpu` of `qcom_spel`; root only, see below | IOReport `Energy Model` / `GPU Energy` | counter `Energy Meter(gpu)` |
+| Power | powercap zone `igpu` of `qcom_spel`; root only, see below | IOReport `Energy Model` / `GPU Energy`, there after `sudo sysctl kern.qcom_spel=1` | counter `Energy Meter(gpu)` |
 | Fan | N/A | SMC key `F0Ac`, the machine's only fan | N/A |
 | Memory in use | the processes' resident memory, shared buffers once | `Alloc system memory` | counter `GPU Adapter Memory` |
 | Load of a process | `drm-engine-gpu` | `AppUsage`, `accumulatedGPUTime` | counter `GPU Engine` |
