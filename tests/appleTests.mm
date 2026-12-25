@@ -649,6 +649,48 @@ TEST(AppleProcessInfo, AggregatesClientsByPid) {
   free(gpu_info.processes);
 }
 
+TEST(AppleProcessInfo, ParsesClientMemory) {
+  @autoreleasepool {
+    NSDictionary *properties = @{
+      @"IOUserClientCreator" : @"pid 42, test",
+      @"AppUsage" : @[ @{@"API" : @"Metal", @"accumulatedGPUTime" : @125} ],
+      @"ResourceBytes" : @4096,
+      @"SurfaceBytes" : @1024,
+    };
+    struct gpuinfo_apple_process_sample sample;
+
+    ASSERT_TRUE(gpuinfo_apple_parse_process_sample((__bridge CFDictionaryRef)properties, &sample));
+    EXPECT_TRUE(sample.gpu_time_valid);
+    EXPECT_TRUE(sample.memory_valid);
+    EXPECT_EQ(sample.resource_bytes, 4096u);
+    EXPECT_EQ(sample.surface_bytes, 1024u);
+
+    // Apple's own drivers do not publish them
+    ASSERT_TRUE(gpuinfo_apple_parse_process_sample(
+        (__bridge CFDictionaryRef) @{@"IOUserClientCreator" : @"pid 42, test", @"ResourceBytes" : @4096}, &sample));
+    EXPECT_FALSE(sample.memory_valid);
+  }
+}
+
+TEST(AppleProcessInfo, AggregatesClientMemoryByPid) {
+  struct gpu_info gpu_info = {};
+
+  gpuinfo_apple_add_process(&gpu_info, 7, false, 0);
+  gpuinfo_apple_add_process(&gpu_info, 42, true, 25);
+  gpuinfo_apple_add_process_memory(&gpu_info, 42, 4096, 1024);
+  gpuinfo_apple_add_process_memory(&gpu_info, 42, 100, 2048);
+  gpuinfo_apple_add_process_memory(&gpu_info, 9, 100, 100);
+
+  ASSERT_EQ(gpu_info.processes_count, 2u);
+  EXPECT_FALSE(GPUINFO_PROCESS_FIELD_VALID(&gpu_info.processes[0], gpu_memory_usage));
+  EXPECT_TRUE(GPUINFO_PROCESS_FIELD_VALID(&gpu_info.processes[1], gpu_memory_usage));
+  EXPECT_EQ(gpu_info.processes[1].gpu_memory_usage, 7268u);
+  EXPECT_EQ(gpu_info.processes[1].gpu_memory_shared, 3072u);
+  EXPECT_EQ(gpu_info.processes[1].gpu_memory_shared_max, 2048u);
+
+  free(gpu_info.processes);
+}
+
 TEST(AppleProcessInfo, CapsAggregatedUsageAtOneHundredPercent) {
   struct gpu_info gpu_info = {};
 

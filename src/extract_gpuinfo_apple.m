@@ -321,6 +321,17 @@ static void gpuinfo_apple_refresh_dynamic_info(struct gpu_info *_gpu_info) {
   if (!unified_memory && sample.fan_speed_valid)
     SET_GPUINFO_DYNAMIC(dynamic_info, fan_speed, sample.fan_speed);
 
+  // The Adreno driver of xnu-msm publishes its clock and temperature here. On
+  // Apple Silicon they are not in this dictionary, and IOReport and the SMC,
+  // read above, have them.
+  if (unified_memory && sample.gpu_clock_speed_valid && !GPUINFO_DYNAMIC_FIELD_VALID(dynamic_info, gpu_clock_speed)) {
+    SET_GPUINFO_DYNAMIC(dynamic_info, gpu_clock_speed, sample.gpu_clock_speed);
+    if (sample.gpu_clock_speed_max_valid)
+      SET_GPUINFO_DYNAMIC(dynamic_info, gpu_clock_speed_max, sample.gpu_clock_speed_max);
+  }
+  if (unified_memory && sample.gpu_temp_valid && !GPUINFO_DYNAMIC_FIELD_VALID(dynamic_info, gpu_temp))
+    SET_GPUINFO_DYNAMIC(dynamic_info, gpu_temp, sample.gpu_temp);
+
   if (unified_memory) {
     // [gpu_info->device currentAllocatedSize] returns the amount of memory allocated by this process, not
     // as allocated on the GPU globally. The performance statistics dictionary has the real value that we
@@ -385,7 +396,10 @@ static void gpuinfo_apple_get_running_processes(struct gpu_info *_gpu_info) {
     // (X4000 for Polaris, X5000 for Vega, X6000 for RDNA). Match the driver
     // family instead of exact class names, then require the IOUserClientCreator
     // property that every real user client carries.
-    const bool is_accel_client = strncmp(class_name, "AGX", 3) == 0 || strstr(class_name, "AMDAccel") != NULL;
+    // The Adreno driver of xnu-msm (macOS on Snapdragon X2) has clients of
+    // IOGPUFamily's own class, without a prefix of a driver.
+    const bool is_accel_client = strncmp(class_name, "AGX", 3) == 0 || strstr(class_name, "AMDAccel") != NULL ||
+                                 strcmp(class_name, "IOGPUDeviceUserClient") == 0;
     if (!is_accel_client) {
       IOObjectRelease(child);
       continue;
@@ -445,6 +459,8 @@ static void gpuinfo_apple_get_running_processes(struct gpu_info *_gpu_info) {
       }
 
       gpuinfo_apple_add_process(_gpu_info, sample.pid, gpu_usage_valid, gpu_usage);
+      if (sample.memory_valid)
+        gpuinfo_apple_add_process_memory(_gpu_info, sample.pid, sample.resource_bytes, sample.surface_bytes);
     }
     CFRelease(cf_props);
     IOObjectRelease(child);

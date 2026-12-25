@@ -41,6 +41,9 @@ struct gpuinfo_apple_process_sample {
   // meaningful when gpu_time_valid is set.
   unsigned gpu_time_queue_count;
   bool gpu_time_valid;
+  uint64_t resource_bytes; // ResourceBytes and SurfaceBytes, of the Adreno driver of xnu-msm only
+  uint64_t surface_bytes;
+  bool memory_valid;
 };
 
 struct gpuinfo_apple_performance_sample {
@@ -58,6 +61,8 @@ struct gpuinfo_apple_performance_sample {
   unsigned gpu_temp;        // Temperature(C)
   unsigned power_draw_mw;   // Total Power(W), converted to milliwatts
   unsigned gpu_clock_speed; // Core Clock(MHz)
+  // Maximum Core Clock(MHz), of the Adreno driver of xnu-msm only
+  unsigned gpu_clock_speed_max;
   unsigned mem_clock_speed; // Memory Clock(MHz)
   unsigned fan_speed;       // Fan Speed(%)
   bool gpu_util_rate_valid;
@@ -67,6 +72,7 @@ struct gpuinfo_apple_performance_sample {
   bool gpu_temp_valid;
   bool power_draw_valid;
   bool gpu_clock_speed_valid;
+  bool gpu_clock_speed_max_valid;
   bool mem_clock_speed_valid;
   bool fan_speed_valid;
 };
@@ -124,6 +130,10 @@ bool gpuinfo_apple_average_temperatures(const float *temperatures, size_t temper
 bool gpuinfo_apple_max_fan_rpm(const float *fan_speeds, size_t fan_count, unsigned *fan_rpm);
 
 void gpuinfo_apple_add_process(struct gpu_info *gpu_info, pid_t pid, bool gpu_usage_valid, unsigned gpu_usage);
+
+// Adds the memory of one client to the process, which gpuinfo_apple_add_process
+// has listed: what it allocated for itself, and the surfaces it may share.
+void gpuinfo_apple_add_process_memory(struct gpu_info *gpu_info, pid_t pid, uint64_t resources, uint64_t surfaces);
 
 #ifdef __cplusplus
 }

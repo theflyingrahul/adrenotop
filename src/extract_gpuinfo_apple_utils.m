@@ -100,6 +100,10 @@ bool gpuinfo_apple_parse_performance_sample(CFDictionaryRef properties,
     sample->gpu_clock_speed = (unsigned)number;
     sample->gpu_clock_speed_valid = true;
   }
+  if (gpuinfo_apple_get_unsigned_number([performance_statistics objectForKey:@"Maximum Core Clock(MHz)"], &number)) {
+    sample->gpu_clock_speed_max = (unsigned)number;
+    sample->gpu_clock_speed_max_valid = true;
+  }
   if (gpuinfo_apple_get_unsigned_number([performance_statistics objectForKey:@"Memory Clock(MHz)"], &number)) {
     sample->mem_clock_speed = (unsigned)number;
     sample->mem_clock_speed_valid = true;
@@ -128,6 +132,14 @@ bool gpuinfo_apple_parse_process_sample(CFDictionaryRef properties, struct gpuin
   if (!client_creator || sscanf(client_creator, "pid %d,", &pid) != 1 || pid < 0)
     return false;
   sample->pid = pid;
+
+  // Apple's drivers do not say how much memory a client has. The Adreno driver
+  // of xnu-msm does: the bytes of its own, and those of surfaces, which other
+  // clients may use too.
+  if (gpuinfo_apple_get_unsigned_number([user_client_info objectForKey:@"ResourceBytes"], &sample->resource_bytes) &&
+      gpuinfo_apple_get_unsigned_number([user_client_info objectForKey:@"SurfaceBytes"], &sample->surface_bytes) &&
+      sample->resource_bytes <= UINT64_MAX - sample->surface_bytes)
+    sample->memory_valid = true;
 
   // Some macOS versions (and Intel Macs) expose the process GPU time directly
   // on the client node instead of a per-queue AppUsage array. Both carry the
@@ -408,6 +420,20 @@ void gpuinfo_apple_add_process(struct gpu_info *gpu_info, pid_t pid, bool gpu_us
     } else {
       SET_GPUINFO_PROCESS(process, gpu_usage, gpu_usage);
     }
+  }
+}
+
+void gpuinfo_apple_add_process_memory(struct gpu_info *gpu_info, pid_t pid, uint64_t resources, uint64_t surfaces) {
+  for (unsigned i = 0; i < gpu_info->processes_count; ++i) {
+    struct gpu_process *process = &gpu_info->processes[i];
+    if (process->pid != pid)
+      continue;
+    const bool known = GPUINFO_PROCESS_FIELD_VALID(process, gpu_memory_usage);
+    SET_GPUINFO_PROCESS(process, gpu_memory_usage, (known ? process->gpu_memory_usage : 0) + resources + surfaces);
+    SET_GPUINFO_PROCESS(process, gpu_memory_shared, (known ? process->gpu_memory_shared : 0) + surfaces);
+    if (!known || surfaces > process->gpu_memory_shared_max)
+      process->gpu_memory_shared_max = surfaces;
+    return;
   }
 }
 
