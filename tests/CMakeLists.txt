@@ -772,7 +772,7 @@ if(BUILD_TESTING AND NVTOP_AGGREGATOR_BUILT)
     # others take
     add_test(NAME Aggregator.replay
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/aggregatorTests.py $<TARGET_FILE:nvtop-aggregate>
-      --nvtop $<TARGET_FILE:nvtop> AggregatorTests.test_replay_shows_the_sources)
+      --adrenotop $<TARGET_FILE:nvtop> AggregatorTests.test_replay_shows_the_sources)
     set_tests_properties(Aggregator.replay PROPERTIES TIMEOUT 60)
   endif()
 endif()

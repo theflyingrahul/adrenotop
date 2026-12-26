@@ -4,11 +4,12 @@ cmake_minimum_required(VERSION 3.18)
 #                              PROJECT                              #
 #///////////////////////////////////////////////////////////////////#
 
+# The targets and the files keep nvtop's names, so that its changes can be merged; the programs are called adrenotop
 project(nvtop VERSION 4.0.0
   LANGUAGES C CXX)
 
 option(NVTOP_BUILD_LAYOUT_PREVIEW "Build the interactive layout preview with simulated GPUs" OFF)
-option(NVTOP_BUILD_AGGREGATOR "Build nvtop-aggregate when the C++ compiler has C++17 and threads are available" ON)
+option(NVTOP_BUILD_AGGREGATOR "Build adrenotop-aggregate when the C++ compiler has C++17 and threads are available" ON)
 
 set(default_build_type "Release")
 # Default build type
@@ -196,40 +197,32 @@ add_subdirectory(src)
 string(TIMESTAMP TODAY_MANPAGE "%B %Y")
 string(TIMESTAMP TODAY_ISO_8601 "%Y-%m-%d")
 configure_file(
-  "${CMAKE_CURRENT_SOURCE_DIR}/manpage/nvtop.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop"
-  IMMEDIATE @ONLY)
-configure_file(
-  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.metainfo.xml.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/desktop/io.github.syllo.nvtop.metainfo.xml"
+  "${CMAKE_CURRENT_SOURCE_DIR}/manpage/adrenotop.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/manpage/adrenotop"
   IMMEDIATE @ONLY)
 install(FILES
-  "${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop"
+  "${CMAKE_CURRENT_BINARY_DIR}/manpage/adrenotop"
   DESTINATION share/man/man1/
   PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ
-  RENAME nvtop.1)
+  RENAME adrenotop.1)
 if(NVTOP_AGGREGATOR_BUILT)
   configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/manpage/nvtop-aggregate.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop-aggregate"
+    "${CMAKE_CURRENT_SOURCE_DIR}/manpage/adrenotop-aggregate.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/manpage/adrenotop-aggregate"
     IMMEDIATE @ONLY)
   install(FILES
-    "${CMAKE_CURRENT_BINARY_DIR}/manpage/nvtop-aggregate"
+    "${CMAKE_CURRENT_BINARY_DIR}/manpage/adrenotop-aggregate"
     DESTINATION share/man/man1/
     PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ
-    RENAME nvtop-aggregate.1)
+    RENAME adrenotop-aggregate.1)
 endif()
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.svg"
+  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/adrenotop.svg"
   DESTINATION share/icons/hicolor/scalable/apps
   PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/nvtop.desktop"
+  "${CMAKE_CURRENT_SOURCE_DIR}/desktop/adrenotop.desktop"
   DESTINATION share/applications
-  PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
-install(FILES
-  "${CMAKE_CURRENT_BINARY_DIR}/desktop/io.github.syllo.nvtop.metainfo.xml"
-  DESTINATION share/metainfo
   PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
 
 configure_file(

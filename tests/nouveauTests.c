@@ -188,7 +188,7 @@ static bool model_names(void) {
 }
 
 static bool sysfs_integer(void) {
-  char root[] = "/tmp/nvtop-nouveau-XXXXXX";
+  char root[] = "/tmp/adrenotop-nouveau-XXXXXX";
   CHECK(mkdtemp(root));
   char path[PATH_MAX];
   snprintf(path, sizeof(path), "%s/value", root);
@@ -259,7 +259,7 @@ struct fixture {
 
 static bool fixture_setup(struct fixture *fixture) {
   memset(fixture, 0, sizeof(*fixture));
-  snprintf(fixture->root, sizeof(fixture->root), "/tmp/nvtop-nouveau-XXXXXX");
+  snprintf(fixture->root, sizeof(fixture->root), "/tmp/adrenotop-nouveau-XXXXXX");
   if (!mkdtemp(fixture->root))
     return false;
   struct gpu_info_nouveau *gpu = &fixture->gpu;

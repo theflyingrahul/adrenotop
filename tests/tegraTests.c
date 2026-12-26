@@ -412,7 +412,7 @@ static bool make_xavier(const char *root) {
 
 /* Runs a test on a copy of the files of the Xavier, which is removed whatever the test finds. */
 static bool on_xavier(bool (*test)(const char *root)) {
-  char root[] = "/tmp/nvtop-tegra-XXXXXX";
+  char root[] = "/tmp/adrenotop-tegra-XXXXXX";
   if (!mkdtemp(root)) {
     perror(root);
     return false;

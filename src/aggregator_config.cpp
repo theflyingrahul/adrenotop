@@ -187,10 +187,10 @@ bool aggregator_parse_max_failures(const std::string &text, unsigned *count) {
 std::string aggregator_default_config_path() {
   const char *xdg_config = std::getenv("XDG_CONFIG_HOME");
   if (xdg_config && *xdg_config)
-    return std::string(xdg_config) + "/nvtop/aggregate.ini";
+    return std::string(xdg_config) + "/adrenotop/aggregate.ini";
   const char *home = std::getenv("HOME");
   if (home && *home)
-    return std::string(home) + "/.config/nvtop/aggregate.ini";
+    return std::string(home) + "/.config/adrenotop/aggregate.ini";
   return std::string();
 }
 
@@ -229,7 +229,7 @@ bool aggregator_read_config(const std::string &path, bool missing_ok, aggregator
 
 bool aggregator_write_config(const std::string &path, bool create_directories, const aggregator_config &config,
                              std::string &error) {
-  std::string text = "; Written by nvtop-aggregate --save-config\n";
+  std::string text = "; Written by adrenotop-aggregate --save-config\n";
   text += std::string("[") + sources_section + "]\n";
   std::string path_seen;
   for (std::string source : config.sources) {

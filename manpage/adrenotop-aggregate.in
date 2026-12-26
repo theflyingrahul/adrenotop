@@ -1,41 +1,41 @@
-.\" Manpage for nvtop-aggregate
+.\" Manpage for adrenotop-aggregate
 .\" Contact maxime.schmitt91@gmail.com
 
-.TH nvtop-aggregate 1 "@TODAY_MANPAGE@" "Version @nvtop_VERSION_MAJOR@.@nvtop_VERSION_MINOR@.@nvtop_VERSION_PATCH@" "User Commands"
+.TH adrenotop-aggregate 1 "@TODAY_MANPAGE@" "Version @nvtop_VERSION_MAJOR@.@nvtop_VERSION_MINOR@.@nvtop_VERSION_PATCH@" "User Commands"
 
 .SH NAME
-nvtop-aggregate \- show the GPUs of several machines in one nvtop
+adrenotop-aggregate \- show the GPUs of several machines in one adrenotop
 
 .SH SYNOPSIS
-.B nvtop-aggregate
+.B adrenotop-aggregate
 .RI [ options ]
 .RI [ source ...]
-.B | nvtop \-R \-
+.B | adrenotop \-R \-
 
 .SH DESCRIPTION
-.B nvtop-aggregate
+.B adrenotop-aggregate
 reads the streams written by \fBnvtop \-l\fR on several machines and merges
 them into one stream. Pipe it to \fBnvtop \-R \-\fR to monitor all their
 devices together, or save it to replay later.
 
 .SH EXAMPLES
 .TP
-.B nvtop\-aggregate \-\-log aggregate.log 'ssh a nvtop \-l \-d 10' 'ssh b nvtop \-l \-d 10' | nvtop \-R \-
+.B adrenotop\-aggregate \-\-log aggregate.log 'ssh a adrenotop \-l \-d 10' 'ssh b adrenotop \-l \-d 10' | adrenotop \-R \-
 Monitor machines \fBa\fR and \fBb\fR, refreshing once per second.
 .TP
-.B nvtop\-aggregate \-\-log aggregate.log @a.jsonseq @b.jsonseq | nvtop \-R \-
+.B adrenotop\-aggregate \-\-log aggregate.log @a.jsonseq @b.jsonseq | adrenotop \-R \-
 Replay two recordings together, as they were recorded.
 .TP
-.B nvtop\-aggregate \-\-log aggregate.log 'ssh a nvtop \-l' 'ssh b nvtop \-l' > merged.jsonseq
+.B adrenotop\-aggregate \-\-log aggregate.log 'ssh a adrenotop \-l' 'ssh b adrenotop \-l' > merged.jsonseq
 Record both machines; replay later with \fBnvtop \-R merged.jsonseq\fR.
 .TP
-.B nvtop\-aggregate \-\-save\-config \-\-log aggregate.log 'ssh a nvtop \-l' 'ssh b nvtop \-l'
-Save the sources and options. Then \fBnvtop\-aggregate | nvtop \-R \-\fR is enough.
+.B adrenotop\-aggregate \-\-save\-config \-\-log aggregate.log 'ssh a adrenotop \-l' 'ssh b adrenotop \-l'
+Save the sources and options. Then \fBnvtop\-aggregate | adrenotop \-R \-\fR is enough.
 
 .SH SOURCES
 .TP
 .I command
-Run with \fBsh \-c\fR, such as \fB'ssh host nvtop \-l'\fR.
+Run with \fBsh \-c\fR, such as \fB'ssh host adrenotop \-l'\fR.
 A command that exits is started again, after 1 second, then up to 30 seconds
 between attempts (see \fB\-\-retry\-for\fR).
 Commands have no terminal: they cannot ask for a password (see \fBNOTES\fR).
@@ -64,7 +64,7 @@ Each source keeps its own recorded pace, so recordings replay together.
 The merged stream updates as often as the fastest source.
 Set it with \fB\-d\fR in the sources' \fBnvtop \-l\fR.
 .PP
-nvtop-aggregate exits when all its sources have ended or when nvtop exits.
+adrenotop-aggregate exits when all its sources have ended or when adrenotop exits.
 It then stops the commands it started.
 The exit status is 1 if no source sent valid data.
 
@@ -82,8 +82,8 @@ Stop restarting a command after \fIseconds\fR without valid data.
 Stop reading a source after \fIn\fR invalid snapshots in a row. Default: 5.
 .TP
 .BI \-\-log= file
-Write messages from nvtop-aggregate and its commands to \fIfile\fR.
-Without it they go to the terminal, where nvtop draws over them.
+Write messages from adrenotop-aggregate and its commands to \fIfile\fR.
+Without it they go to the terminal, where adrenotop draws over them.
 .TP
 .BI \-c " file" ", \-\-config=" file
 Use this configuration file instead of the default one (see \fBFILES\fR).
@@ -101,9 +101,9 @@ Print the version and exit.
 
 .SH FILES
 .TP
-.I $XDG_CONFIG_HOME/nvtop/aggregate.ini
+.I $XDG_CONFIG_HOME/adrenotop/aggregate.ini
 Sources and options, read when present. Defaults to
-\fI$HOME/.config/nvtop/aggregate.ini\fR when \fBXDG_CONFIG_HOME\fR is unset.
+\fI$HOME/.config/adrenotop/aggregate.ini\fR when \fBXDG_CONFIG_HOME\fR is unset.
 .PP
 Sources given on the command line replace those of the file; options given
 on the command line override those of the file. For example:
@@ -111,9 +111,9 @@ on the command line override those of the file. For example:
 .RS
 .nf
 [Sources]
-Source = ssh gpu1 nvtop \-l \-d 10
-Source = ssh gpu2 nvtop \-l \-d 10
-Source = @/var/log/nvtop/gpu3.jsonseq
+Source = ssh gpu1 adrenotop \-l \-d 10
+Source = ssh gpu2 adrenotop \-l \-d 10
+Source = @/var/log/adrenotop/gpu3.jsonseq
 
 [Options]
 Timeout = 10
@@ -131,11 +131,11 @@ Commands cannot ask for a password or to accept a host key. Use SSH keys or
 an agent, and connect to each machine once beforehand. A command that asks
 fails, as shown in the log, and is started again.
 .PP
-nvtop-aggregate runs the commands it is given as your user. Do not build
+adrenotop-aggregate runs the commands it is given as your user. Do not build
 them from untrusted text.
 
 .SH SEE ALSO
-.BR nvtop (1),
+.BR adrenotop (1),
 .BR ssh (1)
 
 .SH AUTHOR

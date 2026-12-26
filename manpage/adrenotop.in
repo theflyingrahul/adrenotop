@@ -1,17 +1,17 @@
-.\" Manpage for nvtop
+.\" Manpage for adrenotop
 .\" Contact maxime.schmitt91@gmail.com
 
-.TH nvtop 1 "@TODAY_MANPAGE@" "Version @nvtop_VERSION_MAJOR@.@nvtop_VERSION_MINOR@.@nvtop_VERSION_PATCH@" "User Commands"
+.TH adrenotop 1 "@TODAY_MANPAGE@" "Version @nvtop_VERSION_MAJOR@.@nvtop_VERSION_MINOR@.@nvtop_VERSION_PATCH@" "User Commands"
 
 .SH NAME
-nvtop \- interactive GPU process viewer
+adrenotop \- interactive GPU process viewer
 
 .SH SYNOPSIS
-.B nvtop
+.B adrenotop
 .RI [ options ]
 
 .SH DESCRIPTION
-.B nvtop
+.B adrenotop
 shows device activity, memory usage, history charts and the processes using
 your GPUs and other supported accelerators.
 The readings available depend on the device and its driver.
@@ -21,30 +21,30 @@ the display. Preferences are saved automatically when you exit cleanly.
 
 .SH EXAMPLES
 .TP
-.B nvtop
+.B adrenotop
 Monitor this machine.
 .TP
-.B nvtop \-d 10
+.B adrenotop \-d 10
 Refresh once per second.
 .TP
-.B nvtop \-\-user alice \-t compute
+.B adrenotop \-\-user alice \-t compute
 Show only Alice's compute processes.
 .TP
-.B nvtop \-p
+.B adrenotop \-p
 Hide the history charts.
 .TP
-.B nvtop \-s | jq .
+.B adrenotop \-s | jq .
 Get one JSON snapshot for a script.
 .TP
-.B nvtop \-l \-d 10 > recording.jsonseq
+.B adrenotop \-l \-d 10 > recording.jsonseq
 Record one update per second. Stop with \fBCtrl+C\fR.
 .TP
-.B nvtop \-R recording.jsonseq
+.B adrenotop \-R recording.jsonseq
 Replay a recording.
 .TP
-.B nvtop \-R <(ssh \-n host nvtop \-l \-d 10)
+.B adrenotop \-R <(ssh \-n host adrenotop \-l \-d 10)
 Monitor another machine from a shell supporting process substitution,
-such as Bash. \fBssh \-n\fR leaves the keyboard available to nvtop.
+such as Bash. \fBssh \-n\fR leaves the keyboard available to adrenotop.
 
 .SH READING THE SCREEN
 .TP
@@ -365,7 +365,7 @@ A single \fB\-s\fR snapshot cannot be replayed.
 Replay follows the recorded timing, catches up after stalls and skips gaps
 longer than ten update intervals. Updates without timestamps appear immediately
 from a stream, or once per refresh interval from a file.
-nvtop exits when the input ends.
+adrenotop exits when the input ends.
 .PP
 New devices join the display as they appear, up to 64.
 A device missing from an update keeps its place without readings.
@@ -399,8 +399,8 @@ Their process filters come from \fB\-t\fR, \fB\-\-user\fR and \fB\-U\fR.
 
 .SH FILES
 .TP
-.I $XDG_CONFIG_HOME/nvtop/interface.ini
-Saved preferences. Defaults to \fI$HOME/.config/nvtop/interface.ini\fR
+.I $XDG_CONFIG_HOME/adrenotop/interface.ini
+Saved preferences. Defaults to \fI$HOME/.config/adrenotop/interface.ini\fR
 when \fBXDG_CONFIG_HOME\fR is unset.
 Use \fB\-c\fR to choose another path, and \fBF2\fR to edit preferences.
 .PP
@@ -422,7 +422,7 @@ Support depends on hardware, driver and kernel version.
 A newer driver or kernel may provide more readings.
 .TP
 .B Device not detected
-Check that nvtop was built with support for your device and that its required
+Check that adrenotop was built with support for your device and that its required
 driver libraries are installed. Older AMD GPUs using the radeon driver have
 limited readings. NVIDIA GPUs using NVML need the NVIDIA driver. GPUs using
 the nouveau driver are supported with fewer readings; their clocks need root.

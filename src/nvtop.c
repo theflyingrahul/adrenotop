@@ -57,7 +57,7 @@ static void cont_handler(int signum) {
   signal_cont_received = 1;
 }
 
-static const char helpstring[] = "Usage: nvtop [options]\n"
+static const char helpstring[] = "Usage: adrenotop [options]\n"
                                  "\n"
                                  "Display:\n"
                                  "  -d, --delay=N               Refresh every N tenths of a second (10 = 1 s)\n"
@@ -92,15 +92,16 @@ static const char helpstring[] = "Usage: nvtop [options]\n"
                                  "  -l, --loop                  Write JSON snapshots continuously (RFC 7464)\n"
                                  "  -R, --replay=PATH           Display a stream written by -l, from a file,\n"
                                  "                              a named pipe or - for stdin\n"
-                                 "                              e.g. nvtop -R <(ssh -n host nvtop -l -d 10)\n"
+                                 "                              e.g. adrenotop -R <(ssh -n host adrenotop -l -d 10)\n"
                                  "\n"
                                  "  -h, --help                  Print this help and exit\n"
                                  "  -v, --version               Print the version and exit\n"
                                  "\n"
-                                 "Press F1 inside nvtop for interactive help.\n"
-                                 "See 'man nvtop' for more information.\n";
+                                 "Press F1 inside adrenotop for interactive help.\n"
+                                 "See 'man adrenotop' for more information.\n";
 
-static const char versionString[] = "nvtop version " NVTOP_VERSION_STRING;
+static const char originString[] = "Made from nvtop, https://github.com/Syllo/nvtop";
+static const char versionString[] = "adrenotop version " NVTOP_VERSION_STRING;
 
 // Backends that provide HVX/HMX metrics get the NPU-specific default plots.
 // Static info is not populated yet here, so match the gpu_vendor .name of
@@ -173,12 +174,12 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       char *endptr = NULL;
       long int delay_val = strtol(optarg, &endptr, 0);
       if (endptr == optarg) {
-        fprintf(stderr, "nvtop: the delay must be a positive value "
+        fprintf(stderr, "adrenotop: the delay must be a positive value "
                         "representing tenths of seconds\n");
         exit(EXIT_FAILURE);
       }
       if (delay_val < 0) {
-        fprintf(stderr, "nvtop: a negative delay requires a time machine!\n");
+        fprintf(stderr, "adrenotop: a negative delay requires a time machine!\n");
         exit(EXIT_FAILURE);
       }
       cli->update_interval_set = true;
@@ -189,10 +190,10 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
         cli->update_interval = 100;
     } break;
     case 'v':
-      printf("%s\n", versionString);
+      printf("%s\n%s\n", versionString, originString);
       exit(EXIT_SUCCESS);
     case 'h':
-      printf("nvtop " NVTOP_VERSION_STRING " - " NVTOP_COPYRIGHT "\n" NVTOP_LICENSE "\n\n%s", helpstring);
+      printf("adrenotop " NVTOP_VERSION_STRING " - " NVTOP_COPYRIGHT "\n" NVTOP_LICENSE "\n%s\n\n%s", originString, helpstring);
       exit(EXIT_SUCCESS);
     case 'c':
       cli->custom_config_file_path = optarg;
@@ -219,7 +220,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       char *endptr;
       cli->encode_decode_hide_time = strtod(optarg, &endptr);
       if (endptr == optarg || *endptr != '\0' || !isfinite(cli->encode_decode_hide_time)) {
-        fprintf(stderr, "nvtop: invalid encode/decode hide time: %s\n", optarg);
+        fprintf(stderr, "adrenotop: invalid encode/decode hide time: %s\n", optarg);
         exit(EXIT_FAILURE);
       }
       cli->encode_decode_timer_set = true;
@@ -265,7 +266,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       break;
     case 't':
       if (!process_filter_set_types(&cli->process_filter, optarg)) {
-        fprintf(stderr, "nvtop: the process types must be a comma separated list of graphics, compute, video,"
+        fprintf(stderr, "adrenotop: the process types must be a comma separated list of graphics, compute, video,"
                         " idle, unknown or all\n");
         exit(EXIT_FAILURE);
       }
@@ -274,7 +275,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
     case OPT_USER:
       cli->filter_user = optarg;
       if (!interface_set_filter_user(&cli->process_filter, optarg)) {
-        fprintf(stderr, "nvtop: --user requires a name without whitespace (maximum %zu characters)\n",
+        fprintf(stderr, "adrenotop: --user requires a name without whitespace (maximum %zu characters)\n",
                 sizeof(cli->process_filter.filter_user_name) - 1);
         exit(EXIT_FAILURE);
       }
@@ -282,7 +283,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
     case 'U':
       cli->hide_users = optarg;
       if (!interface_set_hidden_users(&cli->process_filter, optarg)) {
-        fprintf(stderr, "nvtop: --hide-user requires nonempty names separated by commas (maximum %zu characters)\n",
+        fprintf(stderr, "adrenotop: --hide-user requires nonempty names separated by commas (maximum %zu characters)\n",
                 sizeof(cli->process_filter.hide_user_names) - 1);
         exit(EXIT_FAILURE);
       }
@@ -291,21 +292,21 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
     case '?':
       switch (optopt) {
       case 'd':
-        fprintf(stderr, "nvtop: the delay option takes a positive value "
+        fprintf(stderr, "adrenotop: the delay option takes a positive value "
                         "representing tenths of seconds\n");
         break;
       case 't':
-        fprintf(stderr, "nvtop: --type requires a comma separated list of graphics, compute, video, idle, unknown"
+        fprintf(stderr, "adrenotop: --type requires a comma separated list of graphics, compute, video, idle, unknown"
                         " or all\n");
         break;
       case OPT_USER:
-        fprintf(stderr, "nvtop: --user requires a user name\n");
+        fprintf(stderr, "adrenotop: --user requires a user name\n");
         break;
       case 'U':
-        fprintf(stderr, "nvtop: --hide-user requires a comma separated list of user names\n");
+        fprintf(stderr, "adrenotop: --hide-user requires a comma separated list of user names\n");
         break;
       case 'R':
-        fprintf(stderr, "nvtop: --replay requires a file, a named pipe or - for stdin\n");
+        fprintf(stderr, "adrenotop: --replay requires a file, a named pipe or - for stdin\n");
         break;
       default: {
         // getopt went past the option: a long one is named there, a letter by optopt
@@ -322,7 +323,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
             missing = known->has_arg == required_argument;
           }
           if (takes_none)
-            fprintf(stderr, "nvtop: option '%.*s' takes no argument\n", (int)(equal - argument), argument);
+            fprintf(stderr, "adrenotop: option '%.*s' takes no argument\n", (int)(equal - argument), argument);
         } else if (optopt > 0 && optopt < 256) {
           const char *listed = strchr(opts, optopt);
           missing = listed && listed[1] == ':';
@@ -330,24 +331,24 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
         if (takes_none) {
           // Told above
         } else if (missing)
-          fprintf(stderr, "nvtop: option '%s' requires an argument\n", argument);
+          fprintf(stderr, "adrenotop: option '%s' requires an argument\n", argument);
         else if (is_long || optopt <= 0 || optopt >= 256)
-          fprintf(stderr, "nvtop: unrecognized option '%s'\n", argument);
+          fprintf(stderr, "adrenotop: unrecognized option '%s'\n", argument);
         else
           // Also a letter among others, such as the z of -pz
-          fprintf(stderr, "nvtop: unrecognized option '-%c'\n", optopt);
+          fprintf(stderr, "adrenotop: unrecognized option '-%c'\n", optopt);
       } break;
       }
-      fprintf(stderr, "Try nvtop --help\n");
+      fprintf(stderr, "Try adrenotop --help\n");
       exit(EXIT_FAILURE);
     }
   }
   if (cli->replay_path && (cli->show_snapshot || cli->loop_snapshot || cli->show_table)) {
-    fprintf(stderr, "nvtop: --replay shows the snapshots in the interface, it cannot be combined with -s, -l or -T\n");
+    fprintf(stderr, "adrenotop: --replay shows the snapshots in the interface, it cannot be combined with -s, -l or -T\n");
     exit(EXIT_FAILURE);
   }
   if (cli->show_table && (cli->show_snapshot || cli->loop_snapshot)) {
-    fprintf(stderr, "nvtop: --table writes text, it cannot be combined with the JSON of -s and -l\n");
+    fprintf(stderr, "adrenotop: --table writes text, it cannot be combined with the JSON of -s and -l\n");
     exit(EXIT_FAILURE);
   }
 }

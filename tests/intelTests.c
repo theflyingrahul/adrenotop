@@ -46,7 +46,7 @@ static unsigned sensor_delay_ms;
 static uint64_t energy_uj;
 // The card directory: a missing path has no connectors. The display test
 // points it to a real directory, as the connectors are listed with readdir.
-static char card_syspath[PATH_MAX] = "/nvtop-test-card";
+static char card_syspath[PATH_MAX] = "/adrenotop-test-card";
 static struct {
   const char *name, *enabled, *dpms;
 } connectors[] = {{"card1-DP-1", NULL, NULL}, {"card1-HDMI-A-1", NULL, NULL}, {"card10-DP-1", NULL, NULL}};
@@ -80,13 +80,13 @@ int intel_test_clock_gettime(clockid_t clock_id, struct timespec *out) {
 FILE *intel_test_fopen(const char *path, const char *mode) {
   (void)mode;
   const char *value = NULL;
-  if (!strcmp(path, "/nvtop-test-pci/power/runtime_status"))
+  if (!strcmp(path, "/adrenotop-test-pci/power/runtime_status"))
     value = runtime_status;
-  else if (!strcmp(path, "/nvtop-test-pci/power/control"))
+  else if (!strcmp(path, "/adrenotop-test-pci/power/control"))
     value = pm_control;
-  else if (!strcmp(path, "/nvtop-test-pci/power/autosuspend_delay_ms"))
+  else if (!strcmp(path, "/adrenotop-test-pci/power/autosuspend_delay_ms"))
     value = pm_delay;
-  else if (!strcmp(path, "/nvtop-test-pci/power/runtime_suspended_time"))
+  else if (!strcmp(path, "/adrenotop-test-pci/power/runtime_suspended_time"))
     ++accounting_reads;
   else if (!strcmp(path, "/proc/meminfo")) {
     ++meminfo_reads;
@@ -113,14 +113,14 @@ FILE *intel_test_fopen(const char *path, const char *mode) {
 }
 
 int test_get_syspath(nvtop_device *device, const char **path) {
-  *path = device == &hwmon_device  ? "/nvtop-test-hwmon"
+  *path = device == &hwmon_device  ? "/adrenotop-test-hwmon"
           : device == &card_device ? card_syspath
-                                   : "/nvtop-test-pci";
+                                   : "/adrenotop-test-pci";
   return 0;
 }
 
 int test_new_from_syspath(nvtop_device **ret, const char *path) {
-  *ret = !strcmp(path, "/nvtop-test-hwmon")  ? &hwmon_device
+  *ret = !strcmp(path, "/adrenotop-test-hwmon")  ? &hwmon_device
          : !strcmp(path, card_syspath)       ? &card_device
                                              : &pci_device;
   return 0;
@@ -714,7 +714,7 @@ static bool grace_process_values(void) {
 
 // A lit output keeps the device awake: pausing would only show stale values
 static bool display_active(void) {
-  char root[] = "/tmp/nvtop-intel-XXXXXX";
+  char root[] = "/tmp/adrenotop-intel-XXXXXX";
   CHECK(mkdtemp(root));
   snprintf(card_syspath, sizeof(card_syspath), "%s/card1", root);
   CHECK(!mkdir(card_syspath, 0700));
@@ -767,7 +767,7 @@ static bool display_active(void) {
   }
   rmdir(card_syspath);
   rmdir(root);
-  snprintf(card_syspath, sizeof(card_syspath), "/nvtop-test-card");
+  snprintf(card_syspath, sizeof(card_syspath), "/adrenotop-test-card");
   clear_process_cache(&gpu.last_update_process_cache);
   clear_process_cache(&gpu.current_update_process_cache);
   return true;

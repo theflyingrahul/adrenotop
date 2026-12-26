@@ -468,7 +468,7 @@ cleanup:
 // chosen, and the setup window tells when the stream's is used
 static bool check_stream_update_interval(void) {
   struct nvtop_interface *interface = NULL;
-  char config_path[] = "/tmp/nvtop-stream-interval-XXXXXX";
+  char config_path[] = "/tmp/adrenotop-stream-interval-XXXXXX";
   int config_fd = mkstemp(config_path);
   CHECK(config_fd >= 0);
   close(config_fd);
@@ -543,7 +543,7 @@ static bool window_has_text(WINDOW *window, const char *text);
 
 static bool check_text_editor(void) {
   struct nvtop_interface *interface = NULL;
-  char config_path[] = "/tmp/nvtop-hidden-users-XXXXXX";
+  char config_path[] = "/tmp/adrenotop-hidden-users-XXXXXX";
   int config_fd = mkstemp(config_path);
   CHECK(config_fd >= 0);
   close(config_fd);
@@ -1156,7 +1156,7 @@ cleanup:
 // window, which is saved on exit. A replay always shows its label.
 static bool check_show_hostname(void) {
   struct nvtop_interface *interface = NULL;
-  char config_path[] = "/tmp/nvtop-show-hostname-XXXXXX";
+  char config_path[] = "/tmp/adrenotop-show-hostname-XXXXXX";
   int config_fd = mkstemp(config_path);
   CHECK(config_fd >= 0);
   close(config_fd);
@@ -1400,7 +1400,7 @@ cleanup:
 // The mouse is on by default. Turned off in the setup window, saving keeps it;
 // turned off for the run, as --no-mouse does, it is not saved.
 static bool check_mouse_support_saved(void) {
-  char config_path[] = "/tmp/nvtop-mouse-support-XXXXXX";
+  char config_path[] = "/tmp/adrenotop-mouse-support-XXXXXX";
   int config_fd = mkstemp(config_path);
   CHECK(config_fd >= 0);
   close(config_fd);
@@ -1469,9 +1469,9 @@ static bool check_help(bool color) {
   CHECK(interface_dispatch_key(KEY_F(1), interface, 0) == interface_input_handled);
   CHECK(interface->help_visible && !interface_can_add_devices(interface));
   draw_gpu_info_ncurses(1, &devices, interface);
-  CHECK(window_has_text(stdscr, "nvtop "));
+  CHECK(window_has_text(stdscr, "adrenotop "));
   CHECK(window_has_text(stdscr, NVTOP_COPYRIGHT));
-  CHECK(window_has_text(stdscr, "man nvtop"));
+  CHECK(window_has_text(stdscr, "man adrenotop"));
   CHECK(window_has_text(stdscr, "Process tree"));
   CHECK(window_has_text(stdscr, " graphics, "));
   if (!color)

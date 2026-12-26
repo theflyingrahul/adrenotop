@@ -1349,7 +1349,7 @@ static bool enumerated(const char *expected_first, const char *expected_second, 
  * backend; elsewhere every NVML device is kept. A build without TEGRA_SUPPORT has no such check at all, which only
  * building it tells. */
 static bool nvgpu_duplicate(void) {
-  char root[] = "/tmp/nvtop-nvgpu-XXXXXX", link[PATH_MAX];
+  char root[] = "/tmp/adrenotop-nvgpu-XXXXXX", link[PATH_MAX];
   CHECK(mkdtemp(root));
   static const char *const dirs[] = {"platform",         "platform/17000000.gpu", "gk20a",           "pci",
                                      "pci/0000:00:00.0", "pci/0001:0a:00.0",      "pci/0002:01:00.0"};

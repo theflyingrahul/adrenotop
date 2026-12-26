@@ -135,7 +135,7 @@ class LayoutPreviewTests(unittest.TestCase):
                 try:
                     session.wait_for(b"SIMULATED")
                     session.send(key)
-                    session.wait_for(b"man nvtop")
+                    session.wait_for(b"man adrenotop")
                     self.assertIn(b"Copyright (C) 2017-", session.output)
                     session.send(b"q")
                     session.wait_for(b"SIMULATED")

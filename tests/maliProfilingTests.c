@@ -66,7 +66,7 @@ static int test_close(int fd);
     }                                                                                                                  \
   } while (0)
 
-static char fixture_dir[] = "/tmp/nvtop-mali-XXXXXX";
+static char fixture_dir[] = "/tmp/adrenotop-mali-XXXXXX";
 static unsigned fixture_count;
 static struct fixture {
   char node_path[128];

@@ -62,13 +62,13 @@ void handle_stop_signal(int signal) {
 }
 
 const char help_text[] =
-    "Usage: nvtop-aggregate [options] [SOURCE...] | nvtop -R -\n"
-    "Merge the streams of nvtop -l from several machines into one.\n"
+    "Usage: adrenotop-aggregate [options] [SOURCE...] | adrenotop -R -\n"
+    "Merge the streams of adrenotop -l from several machines into one.\n"
     "\n"
     "Sources:\n"
-    "  COMMAND                     Run with sh -c, such as 'ssh host nvtop -l';\n"
+    "  COMMAND                     Run with sh -c, such as 'ssh host adrenotop -l';\n"
     "                              started again when it exits\n"
-    "  @PATH                       A file or named pipe written by nvtop -l\n"
+    "  @PATH                       A file or named pipe written by adrenotop -l\n"
     "\n"
     "Options:\n"
     "  -t, --timeout=SECONDS       Show a source without readings after SECONDS\n"
@@ -83,13 +83,13 @@ const char help_text[] =
     "  -h, --help                  Print this help and exit\n"
     "  -v, --version               Print the version and exit\n"
     "\n"
-    "Sources and options are read from $XDG_CONFIG_HOME/nvtop/aggregate.ini, or\n"
-    "~/.config/nvtop/aggregate.ini, when present.\n"
+    "Sources and options are read from $XDG_CONFIG_HOME/adrenotop/aggregate.ini, or\n"
+    "~/.config/adrenotop/aggregate.ini, when present.\n"
     "\n"
-    "Example: nvtop-aggregate --log aggregate.log \\\n"
-    "           'ssh a nvtop -l' 'ssh b nvtop -l' | nvtop -R -\n"
+    "Example: adrenotop-aggregate --log aggregate.log \\\n"
+    "           'ssh a adrenotop -l' 'ssh b adrenotop -l' | adrenotop -R -\n"
     "\n"
-    "See 'man nvtop-aggregate' for more information.\n";
+    "See 'man adrenotop-aggregate' for more information.\n";
 
 enum long_only_option { retry_for_option = 256, max_failures_option, log_option, save_config_option };
 
@@ -106,9 +106,9 @@ const struct option long_options[] = {
 };
 
 [[noreturn]] void usage_error(const char *format, const char *argument) {
-  std::fprintf(stderr, "nvtop-aggregate: ");
+  std::fprintf(stderr, "adrenotop-aggregate: ");
   std::fprintf(stderr, format, argument);
-  std::fprintf(stderr, "\nTry nvtop-aggregate --help\n");
+  std::fprintf(stderr, "\nTry adrenotop-aggregate --help\n");
   std::exit(EXIT_FAILURE);
 }
 
@@ -272,7 +272,7 @@ int main(int argc, char **argv) {
   // must be
   setvbuf(stderr, nullptr, _IOLBF, 0);
   if (getuid() != geteuid() || getgid() != getegid()) {
-    std::fprintf(stderr, "nvtop-aggregate: refusing to run setuid or setgid: it runs the commands it is given\n");
+    std::fprintf(stderr, "adrenotop-aggregate: refusing to run setuid or setgid: it runs the commands it is given\n");
     return EXIT_FAILURE;
   }
 
@@ -317,11 +317,11 @@ int main(int argc, char **argv) {
       save_config = true;
       break;
     case 'h':
-      std::fputs("nvtop-aggregate " NVTOP_VERSION_STRING " - " NVTOP_COPYRIGHT "\n" NVTOP_LICENSE "\n\n", stdout);
+      std::fputs("adrenotop-aggregate " NVTOP_VERSION_STRING " - " NVTOP_COPYRIGHT "\n" NVTOP_LICENSE "\n\n", stdout);
       std::fputs(help_text, stdout);
       return EXIT_SUCCESS;
     case 'v':
-      std::puts("nvtop-aggregate version " NVTOP_VERSION_STRING);
+      std::puts("adrenotop-aggregate version " NVTOP_VERSION_STRING);
       return EXIT_SUCCESS;
     default: {
       // getopt went past the option: a long one is named there, a letter by optopt
@@ -361,7 +361,7 @@ int main(int argc, char **argv) {
   std::string path = config_path ? config_path : aggregator_default_config_path();
   std::string config_error;
   if (!path.empty() && !aggregator_read_config(path, !config_path || save_config, config, config_error)) {
-    std::fprintf(stderr, "nvtop-aggregate: %s\n", config_error.c_str());
+    std::fprintf(stderr, "adrenotop-aggregate: %s\n", config_error.c_str());
     return EXIT_FAILURE;
   }
   config.override_with(command_line);
@@ -372,10 +372,10 @@ int main(int argc, char **argv) {
     if (path.empty())
       usage_error("%s", "no configuration file to save to: HOME is not set, give one with --config");
     if (!aggregator_write_config(path, !config_path, config, config_error)) {
-      std::fprintf(stderr, "nvtop-aggregate: %s\n", config_error.c_str());
+      std::fprintf(stderr, "adrenotop-aggregate: %s\n", config_error.c_str());
       return EXIT_FAILURE;
     }
-    std::fprintf(stderr, "nvtop-aggregate: saved the configuration to %s\n", path.c_str());
+    std::fprintf(stderr, "adrenotop-aggregate: saved the configuration to %s\n", path.c_str());
     if (config.sources.empty())
       return EXIT_SUCCESS;
   }
@@ -396,12 +396,12 @@ int main(int argc, char **argv) {
   if (log_path) {
     int log = open(log_path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (log < 0 || dup2(log, STDERR_FILENO) < 0) {
-      std::fprintf(stderr, "nvtop-aggregate: cannot open %s: %s\n", log_path, std::strerror(errno));
+      std::fprintf(stderr, "adrenotop-aggregate: cannot open %s: %s\n", log_path, std::strerror(errno));
       return EXIT_FAILURE;
     }
     close(log);
   } else if (isatty(STDERR_FILENO)) {
-    std::fprintf(stderr, "nvtop-aggregate: messages go to the terminal, where nvtop draws: use --log <file>\n");
+    std::fprintf(stderr, "adrenotop-aggregate: messages go to the terminal, where adrenotop draws: use --log <file>\n");
   }
 
   // nvtop exiting closes stdout: writing then fails with EPIPE, which ends
@@ -418,7 +418,7 @@ int main(int argc, char **argv) {
   try {
     wake = std::make_unique<wakeup>();
   } catch (const std::system_error &error) {
-    std::fprintf(stderr, "nvtop-aggregate: cannot wait for the sources: %s\n", error.what());
+    std::fprintf(stderr, "adrenotop-aggregate: cannot wait for the sources: %s\n", error.what());
     return EXIT_FAILURE;
   }
   std::vector<merged_source> sources;
@@ -432,7 +432,7 @@ int main(int argc, char **argv) {
   // destroy the sources they use
   aggregator_output_ptr output(aggregator_output_new());
   if (!output) {
-    std::fprintf(stderr, "nvtop-aggregate: out of memory\n");
+    std::fprintf(stderr, "adrenotop-aggregate: out of memory\n");
     return EXIT_FAILURE;
   }
   output_writer writer(*wake);
@@ -466,7 +466,7 @@ int main(int argc, char **argv) {
     int error = writer.error();
     if (error && error != EPIPE && !write_failure_told) {
       write_failure_told = true;
-      std::fprintf(stderr, "nvtop-aggregate: cannot write the snapshots: %s\n", std::strerror(error));
+      std::fprintf(stderr, "adrenotop-aggregate: cannot write the snapshots: %s\n", std::strerror(error));
       status = EXIT_FAILURE;
     }
     return error != 0;
@@ -561,11 +561,11 @@ int main(int argc, char **argv) {
       if (too_many != too_many_devices) {
         if (too_many)
           std::fprintf(stderr,
-                       "nvtop-aggregate: the sources have %u devices, nvtop shows the first %u: those of the last "
+                       "adrenotop-aggregate: the sources have %u devices, adrenotop shows the first %u: those of the last "
                        "sources are not shown\n",
                        device_count, aggregator_max_devices());
         else
-          std::fprintf(stderr, "nvtop-aggregate: all the devices of the sources are shown again\n");
+          std::fprintf(stderr, "adrenotop-aggregate: all the devices of the sources are shown again\n");
         too_many_devices = too_many;
       }
       has_written = true;
@@ -575,7 +575,7 @@ int main(int argc, char **argv) {
       aggregator_write written =
           aggregator_output_record(output.get(), static_cast<unsigned>(interval.count()), &record, &length);
       if (written == aggregator_write_failed) {
-        std::fprintf(stderr, "nvtop-aggregate: out of memory\n");
+        std::fprintf(stderr, "adrenotop-aggregate: out of memory\n");
         status = EXIT_FAILURE;
         break;
       }
@@ -596,16 +596,16 @@ int main(int argc, char **argv) {
         const unsigned limit = static_cast<unsigned>(aggregator_max_update_length() >> 20);
         if (written == aggregator_write_without_processes)
           std::fprintf(stderr,
-                       "nvtop-aggregate: the snapshots are longer than the %u MiB nvtop reads: written "
+                       "adrenotop-aggregate: the snapshots are longer than the %u MiB adrenotop reads: written "
                        "without the processes\n",
                        limit);
         else if (written == aggregator_write_too_large)
           std::fprintf(stderr,
-                       "nvtop-aggregate: the snapshots are longer than the %u MiB nvtop reads, even "
+                       "adrenotop-aggregate: the snapshots are longer than the %u MiB adrenotop reads, even "
                        "without the processes: not written\n",
                        limit);
         else
-          std::fprintf(stderr, "nvtop-aggregate: the snapshots are written whole again\n");
+          std::fprintf(stderr, "adrenotop-aggregate: the snapshots are written whole again\n");
         last_written = written;
       }
       changed = false;
@@ -652,7 +652,7 @@ int main(int argc, char **argv) {
   write_failed();
   // Nothing to show: told by the status too, for a script
   if (sources_ended && !any_update && status == EXIT_SUCCESS) {
-    std::fprintf(stderr, "nvtop-aggregate: no source sent a valid snapshot\n");
+    std::fprintf(stderr, "adrenotop-aggregate: no source sent a valid snapshot\n");
     status = EXIT_FAILURE;
   }
   // The commands that do not stop are killed: they are not left running

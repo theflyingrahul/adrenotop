@@ -105,7 +105,7 @@ source::source(unsigned index, std::string spec, const aggregator_settings &sett
 template <typename... Args> void source::report(const char *format, Args... args) const {
   char message[1024];
   std::snprintf(message, sizeof(message), format, args...);
-  std::fprintf(stderr, "nvtop-aggregate: source %u (%s): %s\n", index_, spec_.c_str(), message);
+  std::fprintf(stderr, "adrenotop-aggregate: source %u (%s): %s\n", index_, spec_.c_str(), message);
 }
 
 void source::start() {
@@ -388,7 +388,7 @@ bool source::take_updates(aggregator_framer *framer, bool at_end) {
   for (enum aggregator_frame frame;
        (frame = aggregator_framer_next(framer, &document, &length)) != aggregator_frame_none;) {
     if (frame == aggregator_frame_not_sequence) {
-      report("%s", "sends no JSON text sequence (RFC 7464), as nvtop -l writes: giving up");
+      report("%s", "sends no JSON text sequence (RFC 7464), as adrenotop -l writes: giving up");
       return true;
     }
     if (frame == aggregator_frame_too_large) {

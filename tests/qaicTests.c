@@ -218,7 +218,7 @@ static void write_file(const char *dir, const char *name, const char *contents) 
 static bool query_tests(void) {
   struct gpu_info_qaic npu = {.fd = open("/dev/null", O_RDWR | O_CLOEXEC)};
   CHECK(npu.fd >= 0);
-  snprintf(npu.sysfs_path, sizeof(npu.sysfs_path), "/nonexistent-nvtop-qaic-test");
+  snprintf(npu.sysfs_path, sizeof(npu.sysfs_path), "/nonexistent-adrenotop-qaic-test");
   npu.base.vendor = &gpu_vendor_qaic;
   status_fixture();
   gpuinfo_qaic_refresh_dynamic_info(&npu.base);
@@ -247,7 +247,7 @@ static bool query_tests(void) {
 static bool monitor_bridge_tests(void) {
   struct gpu_info_qaic npu = {.fd = open("/dev/null", O_RDWR | O_CLOEXEC)};
   CHECK(npu.fd >= 0);
-  snprintf(npu.sysfs_path, sizeof(npu.sysfs_path), "/nonexistent-nvtop-qaic-test");
+  snprintf(npu.sysfs_path, sizeof(npu.sysfs_path), "/nonexistent-adrenotop-qaic-test");
   npu.base.vendor = &gpu_vendor_qaic;
   npu.monitor = (struct nvtop_qmonitor *)&monitor_sample;
   monitor_sample =
@@ -552,7 +552,7 @@ static bool discovery_tests(const char *root) {
     }
   }
   qaic_pci_root = root;
-  qaic_dev_root = "/nonexistent-nvtop-qaic-test";
+  qaic_dev_root = "/nonexistent-adrenotop-qaic-test";
   LIST_HEAD(devices);
   unsigned count;
   unsigned creates = monitor_creates;
@@ -595,7 +595,7 @@ static int clean_entry(const char *path, const struct stat *statbuf, int type, s
 }
 
 int main(void) {
-  char root[] = "/tmp/nvtop-qaic-tests-XXXXXX";
+  char root[] = "/tmp/adrenotop-qaic-tests-XXXXXX";
   if (!mkdtemp(root))
     return EXIT_FAILURE;
   bool ok = status_tests() && query_tests() && monitor_bridge_tests() && fdinfo_tests() && hwmon_tests(root) &&

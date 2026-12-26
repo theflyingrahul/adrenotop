@@ -3282,11 +3282,11 @@ static void draw_help(struct nvtop_interface *interface) {
   interface->help_offset = min(interface->help_offset, interface->help_max_offset);
   werase(stdscr);
   wattr_set(stdscr, A_BOLD, 0, NULL);
-  mvwaddnstr(stdscr, 0, 2, "nvtop " NVTOP_VERSION_STRING, max(0, cols - 3));
+  mvwaddnstr(stdscr, 0, 2, "adrenotop " NVTOP_VERSION_STRING, max(0, cols - 3));
   wattr_set(stdscr, A_NORMAL, 0, NULL);
   waddnstr(stdscr, " - " NVTOP_COPYRIGHT, max(0, cols - 1 - getcurx(stdscr)));
   if (rows > 2)
-    mvwaddnstr(stdscr, 1, 2, NVTOP_LICENSE " For command-line options, run: man nvtop",
+    mvwaddnstr(stdscr, 1, 2, NVTOP_LICENSE " For command-line options, run: man adrenotop",
                max(0, cols - 3));
   struct nvtop_meter_glyphs glyphs = nvtop_meter_available_glyphs();
   for (unsigned line = interface->help_offset; line < lines && 3 + (int)(line - interface->help_offset) < rows - 2;

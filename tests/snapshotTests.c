@@ -194,7 +194,7 @@ int main(int argc, char **argv) {
     name[sizeof(name) - 1] = '\0';
     snprintf(host, sizeof(host), "\n \"host\": \"%s\",\n", name);
   }
-  char *args[] = {"nvtop", continuous() ? "-l" : "-s", "-P", NULL};
+  char *args[] = {"adrenotop", continuous() ? "-l" : "-s", "-P", NULL};
   int result = nvtop_snapshot_main(3, args);
   fflush(stdout);
   fflush(stderr);

@@ -242,7 +242,7 @@ static bool memory_display(void) {
 }
 
 static bool device_discovery(void) {
-  char root[] = "/tmp/nvtop-amdxdna-XXXXXX";
+  char root[] = "/tmp/adrenotop-amdxdna-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   snprintf(path, sizeof(path), "%s/devices", root);
@@ -356,7 +356,7 @@ static bool add_gpu_metrics(const char *amdgpu_root, const char *pci, uint16_t s
 
 /* On Strix Point, Krackan and Strix Halo, the firmware reports the NPU in the gpu_metrics table of the GPU */
 static bool firmware_utilization(void) {
-  char root[] = "/tmp/nvtop-amdxdna-XXXXXX";
+  char root[] = "/tmp/adrenotop-amdxdna-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   const char *dirs[] = {"devices", "class", "dev", "dev/accel", "amdgpu"};
@@ -409,7 +409,7 @@ static bool firmware_utilization(void) {
 
 /* Phoenix reports its gpu_metrics in format 2, without the NPU: the utilization stays the one of the processes */
 static bool firmware_utilization_absent(void) {
-  char root[] = "/tmp/nvtop-amdxdna-XXXXXX";
+  char root[] = "/tmp/adrenotop-amdxdna-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   const char *dirs[] = {"devices", "class", "dev", "dev/accel", "amdgpu"};
@@ -450,7 +450,7 @@ static bool firmware_utilization_absent(void) {
 
 /* A table that cannot be read at first, as while its GPU is runtime suspended, is looked for again */
 static bool firmware_utilization_retry(void) {
-  char root[] = "/tmp/nvtop-amdxdna-XXXXXX";
+  char root[] = "/tmp/adrenotop-amdxdna-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   const char *dirs[] = {"devices", "class", "dev", "dev/accel", "amdgpu", "amdgpu/0000:c4:00.0"};
@@ -501,7 +501,7 @@ static bool firmware_utilization_retry(void) {
 /* A table that stays unreadable, as the one of a suspended dGPU on an APU without a table with its NPU, is only looked
  * for a limited number of times */
 static bool firmware_utilization_retry_limit(void) {
-  char root[] = "/tmp/nvtop-amdxdna-XXXXXX";
+  char root[] = "/tmp/adrenotop-amdxdna-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   const char *dirs[] = {

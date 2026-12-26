@@ -132,7 +132,7 @@ static bool replay_open(const char *path, struct replay_input *input) {
   snapshot_framer_init(&input->framer, SNAPSHOT_MAX_UPDATE_LENGTH);
   if (strcmp(path, "-") == 0) {
     if (isatty(STDIN_FILENO)) {
-      fprintf(stderr, "Error: stdin is a terminal, pipe the output of nvtop -l into nvtop --replay -\n");
+      fprintf(stderr, "Error: stdin is a terminal, pipe the output of adrenotop -l into adrenotop --replay -\n");
       return false;
     }
     input->fd = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 0);
@@ -154,7 +154,7 @@ static bool replay_open(const char *path, struct replay_input *input) {
     // E.g. /dev/stdin or /dev/tty from a terminal: the keys would be taken for
     // updates
     if (isatty(input->fd)) {
-      fprintf(stderr, "Error: %s is a terminal, give nvtop --replay the output of nvtop -l\n", path);
+      fprintf(stderr, "Error: %s is a terminal, give adrenotop --replay the output of adrenotop -l\n", path);
       close(input->fd);
       input->fd = -1;
       return false;
@@ -538,7 +538,7 @@ static void replay_set_label(struct replay_input *input, const struct snapshot *
 static void replay_report(const struct replay_input *input) {
   if (input->framer.not_sequence)
     fprintf(stderr,
-            "Error: %s is not the output of nvtop -l, a JSON text sequence (RFC 7464) starting with an RS (0x1E)\n",
+            "Error: %s is not the output of adrenotop -l, a JSON text sequence (RFC 7464) starting with an RS (0x1E)\n",
             replay_source_name(input));
   if (input->invalid_updates)
     fprintf(stderr, "%u update(s) of the replay could not be read: %s\n", input->invalid_updates, input->last_error);
@@ -560,7 +560,7 @@ static void replay_report(const struct replay_input *input) {
   if (input->newest_format_version > NVTOP_SNAPSHOT_FORMAT_VERSION)
     fprintf(
         stderr,
-        "The replay was written by a newer nvtop (snapshot format %u, this one reads %d): some of it may not show\n",
+        "The replay was written by a newer adrenotop (snapshot format %u, this one reads %d): some of it may not show\n",
         input->newest_format_version, NVTOP_SNAPSHOT_FORMAT_VERSION);
   if (input->read_errno)
     fprintf(stderr, "Reading the replay failed: %s\n", strerror(input->read_errno));

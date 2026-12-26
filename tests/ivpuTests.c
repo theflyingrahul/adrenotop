@@ -311,7 +311,7 @@ static bool add_accel_node(const char *root, const char *node, const char *pci, 
 }
 
 static bool device_discovery(void) {
-  char root[] = "/tmp/nvtop-ivpu-XXXXXX";
+  char root[] = "/tmp/adrenotop-ivpu-XXXXXX";
   char path[PATH_MAX];
   CHECK(mkdtemp(root) != NULL);
   snprintf(path, sizeof(path), "%s/devices", root);

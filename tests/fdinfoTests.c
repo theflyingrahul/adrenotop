@@ -18,7 +18,7 @@
 // never inspects a real process. A regular fixture file containing a number N
 // stands for the DRM character device 226:N; a file containing major:minor
 // stands for that character device; any other file is not a device.
-static char fixture_root[] = "/tmp/nvtop-fdinfo-XXXXXX";
+static char fixture_root[] = "/tmp/adrenotop-fdinfo-XXXXXX";
 static bool fail_proc_open, fail_proc_read;
 static bool fail_fd_read;
 static const char *failed_path;

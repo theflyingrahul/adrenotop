@@ -14,7 +14,7 @@
     }                                                                                                                  \
   } while (0)
 
-static char log_path[] = "/tmp/nvtop-qmonitor-loader-XXXXXX";
+static char log_path[] = "/tmp/adrenotop-qmonitor-loader-XXXXXX";
 
 static bool check_log(const char *expected) {
   char events[64] = {0};
@@ -28,7 +28,7 @@ static bool check_log(const char *expected) {
 }
 
 static bool absent_tests(void) {
-  CHECK(!nvtop_qmonitor_create_from_module("0000:a1:00.0", "/nvtop-no-such-module/libnvtop_qmonitor.so"));
+  CHECK(!nvtop_qmonitor_create_from_module("0000:a1:00.0", "/adrenotop-no-such-module/libnvtop_qmonitor.so"));
   CHECK(!nvtop_qmonitor_create_from_module(NULL, QMONITOR_STUB_PATH));
   CHECK(!nvtop_qmonitor_create_from_module("0000:a1:00.0", NULL));
   struct nvtop_qmonitor_sample sample = {99, 99, true, true};

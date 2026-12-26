@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=nvtop
+Name=adrenotop
 GenericName=GPU Process Monitor
 Type=Application
 Terminal=true
-Exec=nvtop
-Icon=nvtop
+Exec=adrenotop
+Icon=adrenotop
 Categories=System;Monitor;
 X-AppImage-Integrate=false
 

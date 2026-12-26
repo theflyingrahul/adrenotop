@@ -1,7 +1,7 @@
-# nvtop on a Snapdragon X2 (Adreno X2-85): Linux, macOS and Windows
+# adrenotop on a Snapdragon X2 (Adreno X2-85): Linux, macOS and Windows
 
-One tool on the three systems of the HP OmniBook 5. `nvtop` is the live view, `nvtop -T` prints a table once, like
-`nvidia-smi`, and `nvtop -s` the same as JSON. A value without a source is `N/A` in the table and absent in the JSON.
+One tool on the three systems of the HP OmniBook 5. `adrenotop` is the live view, `adrenotop -T` prints a table once, like
+`nvidia-smi`, and `adrenotop -s` the same as JSON. A value without a source is `N/A` in the table and absent in the JSON.
 
 | | Linux (`msm`) | macOS (the Adreno driver of xnu-msm) | Windows |
 |---|---|---|---|
@@ -29,10 +29,10 @@ SUBSYSTEM=="powercap", KERNEL=="qcom-spel:*", ATTR{name}=="igpu", RUN+="/bin/chm
 
 - Linux: as in the README. For the Adreno alone, turn the other backends off (`-DNVIDIA_SUPPORT=OFF` and so on).
 - Windows: MSYS2, `clangarm64` (or `clang64`), packages `clang cmake ninja ncurses`: `cmake -S . -B build -G Ninja && ninja -C build`.
-  `build/src/nvtop.exe` runs without MSYS2. No replay mode, and "Kill" only ends a process.
+  `build/src/adrenotop.exe` runs without MSYS2. No replay mode, and "Kill" only ends a process.
 - macOS: as in the README, or cross-built on Linux with `clang -target arm64-apple-macosx13.0`, the macOS SDK and ld64.
 
 ## Tests
 
-`tests/msmTreeTests.py` runs nvtop on made-up files of the `msm` driver in a mount namespace (`ctest -R Msm`), and
+`tests/msmTreeTests.py` runs adrenotop on made-up files of the `msm` driver in a mount namespace (`ctest -R Msm`), and
 `tests/tableTests.c` checks the table.

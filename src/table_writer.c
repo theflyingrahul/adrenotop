@@ -281,7 +281,7 @@ void print_table(FILE *output, const char *host, time_t now, struct list_head *d
   const struct tm *local = localtime(&now);
   if (!local || !strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", local))
     when[0] = '\0';
-  line_add(&line, "nvtop %s  ", NVTOP_VERSION_STRING);
+  line_add(&line, "adrenotop %s  ", NVTOP_VERSION_STRING);
   line_add_text(&line, host ? host : "", 40);
   line_pad(&line, table_width - 19);
   line_add_text(&line, when, 19);

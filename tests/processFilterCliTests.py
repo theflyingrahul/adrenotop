@@ -1,4 +1,4 @@
-"""Test CLI parsing and filtered snapshot JSON through nvtop's real main()."""
+"""Test CLI parsing and filtered snapshot JSON through adrenotop's real main()."""
 
 import fcntl
 import json
@@ -42,7 +42,7 @@ class ProcessFilterCliTests(unittest.TestCase):
                     capture_output=True, text=True, timeout=5,
                 )
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("nvtop: invalid encode/decode hide time", result.stderr)
+                self.assertIn("adrenotop: invalid encode/decode hide time", result.stderr)
 
         for value in ("-1", "0", "0.25"):
             with self.subTest(value=value):
@@ -91,7 +91,7 @@ class ProcessFilterCliTests(unittest.TestCase):
                     env={**os.environ, "NVTOP_TEST_NO_GPUS": "1"}, timeout=5,
                 )
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("nvtop: --hide-user", result.stderr)
+                self.assertIn("adrenotop: --hide-user", result.stderr)
                 self.assertNotIn("discovery attempted", result.stderr)
                 self.assertEqual(result.stdout, "")
 
@@ -103,7 +103,7 @@ class ProcessFilterCliTests(unittest.TestCase):
                     env={**os.environ, "NVTOP_TEST_NO_GPUS": "1"}, timeout=5,
                 )
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("nvtop: the process types must be", result.stderr)
+                self.assertIn("adrenotop: the process types must be", result.stderr)
                 self.assertNotIn("discovery attempted", result.stderr)
 
     def test_amdgpu_pcie_bw_flag_is_documented(self):
@@ -116,8 +116,8 @@ class ProcessFilterCliTests(unittest.TestCase):
         self.assertIn("--amdgpu-pcie-bw", result.stdout)
 
     def test_missing_filter_values_name_the_option(self):
-        for argument, message in (("-t", "nvtop: --type requires"), ("--type", "nvtop: --type requires"),
-                                  ("--user", "nvtop: --user requires"), ("-U", "nvtop: --hide-user requires")):
+        for argument, message in (("-t", "adrenotop: --type requires"), ("--type", "adrenotop: --type requires"),
+                                  ("--user", "adrenotop: --user requires"), ("-U", "adrenotop: --hide-user requires")):
             with self.subTest(argument=argument):
                 result = subprocess.run(
                     [NVTOP, argument], capture_output=True, text=True,
@@ -129,11 +129,11 @@ class ProcessFilterCliTests(unittest.TestCase):
 
     def test_option_errors_point_to_help(self):
         for arguments, message in (
-            (["--bogus"], "nvtop: unrecognized option '--bogus'"),
-            (["-pz"], "nvtop: unrecognized option '-z'"),
-            (["-c"], "nvtop: option '-c' requires an argument"),
-            (["--config-file"], "nvtop: option '--config-file' requires an argument"),
-            (["--no-plot=x"], "nvtop: option '--no-plot' takes no argument"),
+            (["--bogus"], "adrenotop: unrecognized option '--bogus'"),
+            (["-pz"], "adrenotop: unrecognized option '-z'"),
+            (["-c"], "adrenotop: option '-c' requires an argument"),
+            (["--config-file"], "adrenotop: option '--config-file' requires an argument"),
+            (["--no-plot=x"], "adrenotop: option '--no-plot' takes no argument"),
         ):
             with self.subTest(arguments=arguments):
                 result = subprocess.run(
@@ -142,7 +142,7 @@ class ProcessFilterCliTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
-                self.assertIn("Try nvtop --help", result.stderr)
+                self.assertIn("Try adrenotop --help", result.stderr)
                 self.assertEqual(result.stdout, "")
 
     def test_maximum_length_and_normalization(self):

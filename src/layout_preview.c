@@ -47,7 +47,7 @@ struct simulated_gpu {
 static struct gpu_vendor simulated_vendor = {.name = "Layout preview"};
 static volatile sig_atomic_t exit_requested, resize_requested;
 
-static const char help[] = "Usage: nvtop-layout-preview [options]\n"
+static const char help[] = "Usage: adrenotop-layout-preview [options]\n"
                            "  --gpus N            Simulated GPUs, 1..64 (default: 4)\n"
                            "  --metrics N[,N...]  Metrics per GPU, 0..4 (default: 2); repeat a list across GPUs\n"
                            "  --extra-rows N      Extra info rows per header, 0..3 (default: 0)\n"

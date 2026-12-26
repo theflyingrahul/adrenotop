@@ -26,6 +26,6 @@
 
 int run_replay_mode(const struct nvtop_cli_options *cli) {
   (void)cli;
-  fprintf(stderr, "nvtop: --replay is not available on this system\n");
+  fprintf(stderr, "adrenotop: --replay is not available on this system\n");
   return EXIT_FAILURE;
 }

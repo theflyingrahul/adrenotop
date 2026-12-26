@@ -448,8 +448,8 @@ void gpuinfo_intel_xe_refresh_sriov(struct gpu_info_intel *gpu_info) {
   if (xe_sriov_read_count(gpu_info->base.pdev, "sriov_numvfs", &numvfs) && numvfs != gpu_info->sriov_numvfs) {
     char message[200];
     snprintf(message, sizeof(message),
-             "The SR-IOV virtual functions of %s changed (%u enabled, %u when nvtop started). "
-             "Restart nvtop to monitor them.",
+             "The SR-IOV virtual functions of %s changed (%u enabled, %u when adrenotop started). "
+             "Restart adrenotop to monitor them.",
              gpu_info->base.pdev, numvfs, gpu_info->sriov_numvfs);
     gpuinfo_request_exit(message);
     return;

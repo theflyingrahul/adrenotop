@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Runs nvtop-aggregate against fake sources, as nvtop --replay would read it."""
+"""Runs adrenotop-aggregate against fake sources, as adrenotop --replay would read it."""
 
 import fcntl
 import json
@@ -23,7 +23,7 @@ AGGREGATE = None
 NVTOP = None
 FAKE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aggregatorFakeSource.py")
 # On the command line of the fake sources of this run
-TAG = "nvtop-aggregate-test-%d" % os.getpid()
+TAG = "adrenotop-aggregate-test-%d" % os.getpid()
 
 
 def fake(*args):
@@ -44,7 +44,7 @@ def split_snapshots(data):
 
 
 class Aggregate:
-    """An nvtop-aggregate running in the background, with its log."""
+    """An adrenotop-aggregate running in the background, with its log."""
 
     def __init__(self, sources, options=(), terminal=False):
         self.directory = tempfile.TemporaryDirectory()
@@ -146,7 +146,7 @@ class AggregatorTests(unittest.TestCase):
         stream, read from a pipe, the keys from the terminal. Quitting it ends
         the aggregator and its sources."""
         if not NVTOP:
-            self.skipTest("needs nvtop, given with --nvtop")
+            self.skipTest("needs adrenotop, given with --adrenotop")
         with tempfile.TemporaryDirectory() as directory:
             log = os.path.join(directory, "aggregate.log")
             pipeline = "%s --log %s %s %s | %s -R -" % (
@@ -223,10 +223,10 @@ class AggregatorTests(unittest.TestCase):
         self.assertEqual(aggregate.stop(), 0)
 
     def test_too_many_devices(self):
-        """The log tells when nvtop cannot show all the devices"""
+        """The log tells when adrenotop cannot show all the devices"""
         aggregate = Aggregate([fake("--host", host, "--devices", "33") for host in ("a", "b")])
         aggregate.read(lambda s: len(s["devices"]) == 66)
-        self.assertIn("the sources have 66 devices, nvtop shows the first 64", aggregate.wait_log("nvtop shows"))
+        self.assertIn("the sources have 66 devices, adrenotop shows the first 64", aggregate.wait_log("adrenotop shows"))
         self.assertEqual(aggregate.stop(), 0)
 
     def test_no_host(self):
@@ -257,7 +257,7 @@ class AggregatorTests(unittest.TestCase):
         aggregate = Aggregate(["yes hello", fake("--host", "b")])
         aggregate.read(lambda s: names(s) == ["GPU @b"])
         log = aggregate.wait_log("giving up")
-        self.assertIn("source 1 (yes hello): sends no JSON text sequence (RFC 7464), as nvtop -l writes: giving up",
+        self.assertIn("source 1 (yes hello): sends no JSON text sequence (RFC 7464), as adrenotop -l writes: giving up",
                       log)
         aggregate.read(lambda s: util_of(s, "GPU @b") == 40)
         aggregate.stop()
@@ -573,7 +573,7 @@ class AggregatorTests(unittest.TestCase):
         self.assertEqual(aggregate.stop(), 0)
 
     def test_reader_gone(self):
-        """When nvtop exits, the aggregator stops with the commands it started"""
+        """When adrenotop exits, the aggregator stops with the commands it started"""
         pipeline = "%s --log /dev/null %s | head -c 1 >/dev/null" % (
             shlex.quote(AGGREGATE),
             shlex.quote(fake("--host", "a")),
@@ -671,12 +671,12 @@ class AggregatorTests(unittest.TestCase):
 
     def test_option_errors_point_to_help(self):
         for arguments, message in (
-            (["--bogus"], "nvtop-aggregate: unrecognized option '--bogus'"),
-            (["-vz"], "nvtop-aggregate version"),
-            (["-z"], "nvtop-aggregate: unrecognized option '-z'"),
-            (["-t"], "nvtop-aggregate: option '-t' requires an argument"),
-            (["--log"], "nvtop-aggregate: option '--log' requires an argument"),
-            (["--save-config=x"], "nvtop-aggregate: option '--save-config' takes no argument"),
+            (["--bogus"], "adrenotop-aggregate: unrecognized option '--bogus'"),
+            (["-vz"], "adrenotop-aggregate version"),
+            (["-z"], "adrenotop-aggregate: unrecognized option '-z'"),
+            (["-t"], "adrenotop-aggregate: option '-t' requires an argument"),
+            (["--log"], "adrenotop-aggregate: option '--log' requires an argument"),
+            (["--save-config=x"], "adrenotop-aggregate: option '--save-config' takes no argument"),
         ):
             with self.subTest(arguments=arguments):
                 result = subprocess.run([AGGREGATE, *arguments], capture_output=True, text=True, timeout=10)
@@ -687,7 +687,7 @@ class AggregatorTests(unittest.TestCase):
                     continue
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
-                self.assertIn("Try nvtop-aggregate --help", result.stderr)
+                self.assertIn("Try adrenotop-aggregate --help", result.stderr)
 
     def test_config_errors(self):
         """A configuration file that cannot be read stops the aggregator,
@@ -696,7 +696,7 @@ class AggregatorTests(unittest.TestCase):
             cases = [
                 ("[Options]\nTimeout = 1\nTimeot = 1\n", ":3: unknown key Timeot in section [Options]"),
                 ("[Options]\nTimeout = soon\n", ':2: invalid Timeout "soon"'),
-                ("[Sources]\nssh a nvtop -l\n", ":2: not KEY = VALUE"),
+                ("[Sources]\nssh a adrenotop -l\n", ":2: not KEY = VALUE"),
                 # 4096 bytes are read, the next line telling it, 4097 are not
                 ("[Sources]\nSource = " + "x" * (4096 - 9) + "\n[Options]\nTimeot = 1\n", ":4: unknown key Timeot"),
                 ("[Sources]\nSource = " + "x" * (4097 - 9) + "\n", ":2: not KEY = VALUE nor [SECTION], or longer than 4096 bytes"),
@@ -734,7 +734,7 @@ class AggregatorTests(unittest.TestCase):
         """--save-config writes the sources and options in effect, then runs
         with them, or exits without a source. The default file is used
         without --config."""
-        default = os.path.join(os.environ["XDG_CONFIG_HOME"], "nvtop", "aggregate.ini")
+        default = os.path.join(os.environ["XDG_CONFIG_HOME"], "adrenotop", "aggregate.ini")
         self.addCleanup(lambda: os.path.exists(default) and os.remove(default))
         aggregate = Aggregate([fake("--host", "a")], ["--save-config", "--timeout", "2"])
         aggregate.read(lambda s: names(s) == ["GPU @a"])
@@ -870,7 +870,7 @@ class AggregatorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     AGGREGATE = os.path.abspath(sys.argv.pop(1))
-    if len(sys.argv) > 2 and sys.argv[1] == "--nvtop":
+    if len(sys.argv) > 2 and sys.argv[1] == "--adrenotop":
         NVTOP = os.path.abspath(sys.argv[2])
         del sys.argv[1:3]
     # The default configuration file of the tests, rather than that of the

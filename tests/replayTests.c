@@ -273,7 +273,7 @@ static int test_busy_pipe(void) {
 
 // A file without times is read one update per interval
 static int test_file_updates(void) {
-  char path[] = "/tmp/nvtop-replay-test-XXXXXX";
+  char path[] = "/tmp/adrenotop-replay-test-XXXXXX";
   int fd = mkstemp(path);
   CHECK(fd >= 0);
   // The last one without the RS after it, which the end of the file closes
@@ -310,7 +310,7 @@ static int test_file_updates(void) {
 
 // A file holding stream
 static bool open_file_input(const char *stream, struct replay_input *input) {
-  char path[] = "/tmp/nvtop-replay-test-XXXXXX";
+  char path[] = "/tmp/adrenotop-replay-test-XXXXXX";
   int fd = mkstemp(path);
   if (fd < 0)
     return false;
@@ -346,7 +346,7 @@ static int test_pace(void) {
       TIMED(1000, 1) TIMED(1500, 2) TIMED(2000, 3) TIMED(2500, 4) TIMED(3000, 5) TIMED(900, 6) TIMED(1000, 7);
   for (unsigned file = 0; file < 2; ++file) {
     struct replay_input input;
-    char path[] = "/tmp/nvtop-replay-test-XXXXXX";
+    char path[] = "/tmp/adrenotop-replay-test-XXXXXX";
     if (file) {
       int fd = mkstemp(path);
       CHECK(fd >= 0);

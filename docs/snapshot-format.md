@@ -1,10 +1,10 @@
 # Snapshot format
 
-`nvtop --snapshot` (`-s`) prints one JSON snapshot. `nvtop --loop` (`-l`) prints
+`adrenotop --snapshot` (`-s`) prints one JSON snapshot. `adrenotop --loop` (`-l`) prints
 one snapshot per update as a JSON text sequence
 ([RFC 7464](https://www.rfc-editor.org/rfc/rfc7464)): a record separator (RS,
 `0x1E`), the snapshot, a newline, and another RS. `jq --seq`
-reads and writes this format, and `nvtop --replay` (`-R`) shows it in the
+reads and writes this format, and `adrenotop --replay` (`-R`) shows it in the
 interface.
 
 ```json
@@ -23,10 +23,10 @@ interface.
 `time` and `unix_time` tell when the snapshot was written, in milliseconds.
 `time` is read on a monotonic clock: it starts anywhere, and only the time
 between two snapshots of one writer means something. It does not jump when the
-clock of the machine is set, and `nvtop --replay` paces the updates with it.
+clock of the machine is set, and `adrenotop --replay` paces the updates with it.
 `unix_time` is the time since 1970-01-01 UTC, which can jump.
 `update_interval` is how often the writer writes a snapshot, the `-d` of
-`nvtop -l`: `nvtop --replay` refreshes as often. `nvtop -s` leaves it out.
+`adrenotop -l`: `adrenotop --replay` refreshes as often. `adrenotop -s` leaves it out.
 
 `host` is the name of the machine of the devices: `NVTOP_HOSTNAME` when set and
 not empty, else the host name.
@@ -167,9 +167,9 @@ Only on the devices supporting NVLink.
 | `nvlink_link_count` | integer, the number of active links, 0 when no bridge connects the device |
 | `nvlink_version` | integer, the NVLink version (3 for NVLink 3.0) |
 | `nvlink_rx`, `nvlink_tx` | bytes per second received and sent over all the links |
-| `nvlink_flit_errors` | integer, the flit CRC errors over all the links since nvtop started |
-| `nvlink_crc_errors` | integer, the data CRC errors over all the links since nvtop started |
-| `nvlink_ecc_errors` | integer, the ECC data errors since nvtop started |
+| `nvlink_flit_errors` | integer, the flit CRC errors over all the links since adrenotop started |
+| `nvlink_crc_errors` | integer, the data CRC errors over all the links since adrenotop started |
+| `nvlink_ecc_errors` | integer, the ECC data errors since adrenotop started |
 
 ### Errors
 
