@@ -530,6 +530,7 @@ void processinfo_sweep_fdinfos(void) {
 
       if (GPUINFO_PROCESS_FIELD_VALID(&processes_info_local, gpu_usage)) {
         SET_GPUINFO_PROCESS(process_info, gpu_usage, process_info->gpu_usage + processes_info_local.gpu_usage);
+        process_info->gpu_usage_exact += processes_info_local.gpu_usage_exact;
       }
 
       if (GPUINFO_PROCESS_FIELD_VALID(&processes_info_local, encode_usage)) {

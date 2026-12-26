@@ -7,6 +7,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+#include <pdh.h>
+#include <pdhmsg.h>
 
 static uint64_t ticks(const FILETIME *time) { return (uint64_t)time->dwHighDateTime << 32 | time->dwLowDateTime; }
 
@@ -26,6 +28,23 @@ static bool read_memory(struct panel_host *host) {
   host->memory_total = memory.ullTotalPhys;
   host->memory_used = memory.ullTotalPhys - memory.ullAvailPhys;
   return true;
+}
+
+// What the whole machine takes, where its firmware measures it (Snapdragon X does)
+static void read_power(struct panel_host *host) {
+  static PDH_HQUERY query;
+  static PDH_HCOUNTER counter;
+  static bool tried;
+  PDH_FMT_COUNTERVALUE value;
+  if (!tried) {
+    tried = true;
+    if (PdhOpenQueryW(NULL, 0, &query) != ERROR_SUCCESS ||
+        PdhAddEnglishCounterW(query, L"\\Energy Meter(system)\\Power", 0, &counter) != ERROR_SUCCESS)
+      counter = NULL;
+  }
+  if (counter && PdhCollectQueryData(query) == ERROR_SUCCESS &&
+      PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE, NULL, &value) == ERROR_SUCCESS && value.doubleValue > 0.)
+    host->power = (float)(value.doubleValue / 1000.);
 }
 
 #elif defined(__APPLE__)
@@ -96,7 +115,7 @@ static bool read_memory(struct panel_host *host) {
 bool panels_host_read(struct panel_host *host) {
   static uint64_t last_busy, last_all;
   uint64_t busy = 0, all = 0;
-  *host = (struct panel_host){.cpu = -1.f};
+  *host = (struct panel_host){.cpu = -1.f, .power = -1.f};
   const bool timed = read_times(&busy, &all);
   if (timed && last_all && all > last_all && busy >= last_busy)
     host->cpu = 100.f * (float)(busy - last_busy) / (float)(all - last_all);
@@ -105,5 +124,8 @@ bool panels_host_read(struct panel_host *host) {
     last_all = all;
   }
   const bool sized = read_memory(host);
+#ifdef _WIN32
+  read_power(host);
+#endif
   return timed || sized;
 }

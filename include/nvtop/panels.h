@@ -52,6 +52,7 @@ struct panel_history {
 struct panel_host {
   float cpu; // percent, below 0: not known
   unsigned long long memory_used, memory_total;
+  float power; // watts that the whole machine takes, below 0: not known
 };
 
 enum panel_sort { panel_sort_gpu, panel_sort_gpu_memory, panel_sort_cpu, panel_sort_memory, panel_sort_pid, panel_sort_count };
@@ -91,8 +92,12 @@ void panels_free(struct panel_canvas *canvas);
 // The character of a cell; plain: in ASCII
 uint32_t panels_glyph(const struct panel_cell *cell, bool plain);
 
-// Writes the canvas as text, with the colours of ANSI terminals if asked for
-void panels_write(FILE *output, const struct panel_canvas *canvas, bool color, bool plain);
+// Text alone; with bold, faint and reversed; with colours as well, of ANSI terminals
+enum panel_look { panel_look_text, panel_look_mono, panel_look_color };
+
+// Writes the canvas as lines of text; one row of it, without the end of the line
+void panels_write(FILE *output, const struct panel_canvas *canvas, enum panel_look look, bool plain);
+void panels_write_row(FILE *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain);
 
 void panels_history_add(struct panel_history *history, float gpu, float gpu_memory, const struct panel_host *host);
 // The load and the memory of the devices together, in percent, for the history

@@ -412,6 +412,11 @@ static unsigned percent_of_interval(uint64_t running) {
   return percent > 100 ? 100 : (unsigned)percent;
 }
 
+static float exact_percent_of_interval(uint64_t running) {
+  const float percent = collection_interval ? 100.f * (float)running / (float)collection_interval : 0.f;
+  return percent > 100.f ? 100.f : percent;
+}
+
 // The running time that each process added on each engine, into engine_times
 static void account_engines(void) {
   DWORD count;
@@ -489,6 +494,9 @@ static void add_process_engines(struct gpu_info_windows *gpu_info) {
       // As Task Manager does: the busiest engine is the process's load
       if (!GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) || usage > process->gpu_usage)
         SET_GPUINFO_PROCESS(process, gpu_usage, usage);
+      const float exact = exact_percent_of_interval(entry->used);
+      if (exact > process->gpu_usage_exact)
+        process->gpu_usage_exact = exact;
     }
   }
 }
@@ -559,6 +567,7 @@ static void gpuinfo_windows_refresh_dynamic_info(struct gpu_info *_gpu_info) {
         busiest = MYMAX(busiest, running);
     }
     SET_GPUINFO_DYNAMIC(dynamic_info, gpu_util_rate, percent_of_interval(busiest));
+    dynamic_info->gpu_util_exact = exact_percent_of_interval(busiest);
     gpu_info->base.gpu_util_rate_measured = true;
     if (encode)
       SET_GPUINFO_DYNAMIC(dynamic_info, encoder_rate, percent_of_interval(encode));

@@ -381,13 +381,16 @@ static void gpuinfo_populate_process_info(struct gpu_info *device) {
     struct process_cpu_usage cpu_usage;
     if (get_process_info(current_pid, &cpu_usage)) {
       if (cached_pid_info->last_total_consumed_cpu_time > -1.) {
-        double usage_percent = round(
+        double exact_percent =
             100. *
             (cpu_usage.total_user_time + cpu_usage.total_kernel_time - cached_pid_info->last_total_consumed_cpu_time) /
-            nvtop_difftime(cached_pid_info->last_measurement_timestamp, cpu_usage.timestamp));
+            nvtop_difftime(cached_pid_info->last_measurement_timestamp, cpu_usage.timestamp);
+        double usage_percent = round(exact_percent);
         SET_GPUINFO_PROCESS(&device->processes[j], cpu_usage, (unsigned)usage_percent);
+        device->processes[j].cpu_usage_exact = (float)exact_percent;
       } else {
         SET_GPUINFO_PROCESS(&device->processes[j], cpu_usage, 0);
+        device->processes[j].cpu_usage_exact = 0.f;
       }
       SET_GPUINFO_PROCESS(&device->processes[j], cpu_memory_res, cpu_usage.resident_memory);
       SET_GPUINFO_PROCESS(&device->processes[j], cpu_memory_virt, cpu_usage.virtual_memory);

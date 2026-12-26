@@ -41,6 +41,108 @@ struct live {
   char question[160];
 };
 
+/* ---- the terminal ---- */
+
+#ifdef _WIN32
+// ncurses has the console's old calls here: sixteen colours, and no way to leave the background as it is. The console takes the sequences of
+// ANSI terminals since Windows 10; only the keys come from its own calls.
+#include <windows.h>
+
+static HANDLE console_in, console_out;
+static DWORD mode_in, mode_out;
+static enum panel_look look;
+
+static bool terminal_begin(bool color) {
+  console_in = GetStdHandle(STD_INPUT_HANDLE);
+  console_out = GetStdHandle(STD_OUTPUT_HANDLE);
+  if (!GetConsoleMode(console_in, &mode_in) || !GetConsoleMode(console_out, &mode_out) ||
+      !SetConsoleMode(console_out, mode_out | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) {
+    fprintf(stderr, "adrenotop: the live view needs a console of Windows 10 or newer (-T prints a table)\n");
+    return false;
+  }
+  // (without quick edit: a click would stop the output)
+  (void)SetConsoleMode(console_in, ENABLE_PROCESSED_INPUT | ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS);
+  look = color ? panel_look_color : panel_look_mono;
+  setvbuf(stdout, NULL, _IOFBF, 1 << 16);
+  fputs("\033[?1049h\033[?25l", stdout);
+  return true;
+}
+
+static void terminal_end(void) {
+  fputs("\033[0m\033[?25h\033[?1049l", stdout);
+  fflush(stdout);
+  (void)SetConsoleMode(console_out, mode_out);
+  (void)SetConsoleMode(console_in, mode_in);
+}
+
+static void terminal_size(int *rows, int *columns) {
+  CONSOLE_SCREEN_BUFFER_INFO info;
+  *rows = 24;
+  *columns = 80;
+  if (GetConsoleScreenBufferInfo(console_out, &info)) {
+    *rows = info.srWindow.Bottom - info.srWindow.Top + 1;
+    *columns = info.srWindow.Right - info.srWindow.Left + 1;
+  }
+}
+
+static void terminal_show(const struct panel_canvas *canvas, bool plain) {
+  fputs("\033[?2026h", stdout); // all of it at once
+  for (unsigned row = 0; row < canvas->height; ++row) {
+    printf("\033[%u;1H", row + 1);
+    if (row < canvas->rows)
+      panels_write_row(stdout, canvas, row, look, plain);
+    // Behind a full line the cursor is still on its last character: that one would be cleared
+    const struct panel_cell *last = &canvas->cells[(row + 1) * canvas->width - 1];
+    if (row >= canvas->rows || (!last->arms && last->glyph == ' ' && !last->selected))
+      fputs("\033[K", stdout);
+  }
+  fputs("\033[?2026l", stdout);
+  fflush(stdout);
+}
+
+static void terminal_message(const char *first, const char *second) {
+  printf("\033[0m\033[2J\033[H%s\033[2;1H%s", first, second);
+  fflush(stdout);
+}
+
+static int terminal_key(int milliseconds) {
+  static const struct {
+    WORD code;
+    int key;
+  } keys[] = {{VK_UP, KEY_UP}, {VK_DOWN, KEY_DOWN}, {VK_PRIOR, KEY_PPAGE}, {VK_NEXT, KEY_NPAGE}, {VK_HOME, KEY_HOME}, {VK_END, KEY_END},
+              {VK_F1, KEY_F(1)}, {VK_F9, KEY_F(9)}, {VK_F10, KEY_F(10)}};
+  const ULONGLONG end = GetTickCount64() + (ULONGLONG)milliseconds;
+  while (!signal_exit) {
+    const ULONGLONG now = GetTickCount64();
+    INPUT_RECORD event;
+    DWORD count;
+    // (Ctrl+C comes on another thread: it is seen after a quarter of a second)
+    const DWORD wait = now >= end ? 0 : end - now > 250 ? 250 : (DWORD)(end - now);
+    if (WaitForSingleObject(console_in, wait) != WAIT_OBJECT_0) {
+      if (now >= end)
+        return ERR;
+      continue;
+    }
+    if (!ReadConsoleInputW(console_in, &event, 1, &count) || !count)
+      return ERR;
+    if (event.EventType == WINDOW_BUFFER_SIZE_EVENT)
+      return KEY_RESIZE;
+    if (event.EventType != KEY_EVENT || !event.Event.KeyEvent.bKeyDown)
+      continue;
+    for (unsigned i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+      if (event.Event.KeyEvent.wVirtualKeyCode == keys[i].code)
+        return keys[i].key;
+    }
+    if (event.Event.KeyEvent.uChar.UnicodeChar > 0 && event.Event.KeyEvent.uChar.UnicodeChar < 0x7F)
+      return event.Event.KeyEvent.uChar.UnicodeChar;
+  }
+  return ERR;
+}
+
+static void terminal_follow_size(void) {}
+
+#else
+
 static attr_t attributes[panel_style_count];
 
 static void set_up_colors(bool color) {
@@ -51,17 +153,34 @@ static void set_up_colors(bool color) {
   } styles[] = {{panel_strong, -1, A_BOLD},           {panel_faint, 8, A_NORMAL},          {panel_low, COLOR_GREEN, A_NORMAL},
                 {panel_middle, COLOR_YELLOW, A_NORMAL}, {panel_high, COLOR_RED, A_NORMAL},   {panel_gpu_memory, COLOR_MAGENTA, A_NORMAL},
                 {panel_cpu, COLOR_CYAN, A_NORMAL},      {panel_memory, COLOR_BLUE, A_NORMAL}, {panel_key, COLOR_CYAN, A_BOLD}};
-  color = color && has_colors() && start_color() == OK && use_default_colors() == OK;
+  color = color && has_colors() && start_color() == OK;
+  // Without the terminal's own background there are still colours, on black
+  const short background = color && use_default_colors() == OK ? -1 : COLOR_BLACK;
   for (unsigned i = 0; i < sizeof(styles) / sizeof(styles[0]); ++i) {
     attributes[styles[i].style] = styles[i].with;
-    if (color && styles[i].foreground < COLORS && styles[i].foreground >= 0 && init_pair((short)(i + 1), styles[i].foreground, -1) == OK)
+    if (color && styles[i].foreground < COLORS && styles[i].foreground >= 0 &&
+        init_pair((short)(i + 1), styles[i].foreground, background) == OK)
       attributes[styles[i].style] |= (attr_t)COLOR_PAIR(i + 1);
     else if (styles[i].style == panel_faint)
       attributes[panel_faint] = A_DIM;
   }
 }
 
-static void show(const struct panel_canvas *canvas, bool plain) {
+static bool terminal_begin(bool color) {
+  initscr();
+  set_up_colors(color);
+  cbreak();
+  noecho();
+  keypad(stdscr, TRUE);
+  curs_set(0);
+  return true;
+}
+
+static void terminal_end(void) { endwin(); }
+
+static void terminal_size(int *rows, int *columns) { getmaxyx(stdscr, *rows, *columns); }
+
+static void terminal_show(const struct panel_canvas *canvas, bool plain) {
   for (unsigned row = 0; row < canvas->height; ++row) {
     const struct panel_cell *cells = &canvas->cells[row * canvas->width];
     move((int)row, 0);
@@ -76,13 +195,6 @@ static void show(const struct panel_canvas *canvas, bool plain) {
              cells[column].selected == selected;
            ++column) {
         const uint32_t glyph = panels_glyph(&cells[column], plain);
-#ifdef _WIN32
-        if (glyph > 0xFFFF) {
-          text[length++] = (wchar_t)(0xD7C0 + (glyph >> 10));
-          text[length++] = (wchar_t)(0xDC00 | (glyph & 0x3FF));
-          continue;
-        }
-#endif
         if (glyph)
           text[length++] = (wchar_t)glyph;
       }
@@ -91,7 +203,33 @@ static void show(const struct panel_canvas *canvas, bool plain) {
     }
   }
   attrset(A_NORMAL);
+  refresh();
 }
+
+static void terminal_message(const char *first, const char *second) {
+  erase();
+  mvaddstr(0, 0, first);
+  mvaddstr(1, 0, second);
+  refresh();
+}
+
+static int terminal_key(int milliseconds) {
+  timeout(milliseconds);
+  return getch();
+}
+
+static void terminal_follow_size(void) {
+  if (!signal_resize_win && !signal_cont_received)
+    return;
+  signal_resize_win = 0;
+  signal_cont_received = 0;
+  endwin();
+  refresh();
+  clear();
+}
+#endif
+
+/* ---- the view ---- */
 
 static int selected_index(const struct live *live, const struct panel_process *processes, unsigned count) {
   for (unsigned i = 0; live->has_selection && i < count; ++i) {
@@ -103,12 +241,12 @@ static int selected_index(const struct live *live, const struct panel_process *p
 
 static void draw(struct live *live, const struct panel_process *processes, unsigned count) {
   int rows, columns;
-  getmaxyx(stdscr, rows, columns);
+  terminal_size(&rows, &columns);
   if (rows < panels_min_rows || columns < panels_min_width) {
-    erase();
-    mvprintw(0, 0, "adrenotop needs %d columns", (int)panels_min_width);
-    mvprintw(1, 0, "and %d rows (q: quit)", (int)panels_min_rows);
-    refresh();
+    char first[48], second[48];
+    snprintf(first, sizeof(first), "adrenotop needs %d columns", (int)panels_min_width);
+    snprintf(second, sizeof(second), "and %d rows (q: quit)", (int)panels_min_rows);
+    terminal_message(first, second);
     return;
   }
   struct panels_view view = {.host_name = local_hostname(),
@@ -128,11 +266,10 @@ static void draw(struct live *live, const struct panel_process *processes, unsig
                              .asked = live->asking ? live->question : NULL};
   struct panel_canvas canvas;
   if (panels_compose(&canvas, &view, (unsigned)columns, (unsigned)rows, &live->page)) {
-    show(&canvas, live->plain);
+    terminal_show(&canvas, live->plain);
     panels_free(&canvas);
   }
   live->first = view.first;
-  refresh();
 }
 
 static void select_index(struct live *live, const struct panel_process *processes, unsigned count, long index) {
@@ -242,20 +379,6 @@ static void look_at_devices(struct live *live) {
   panels_history_add(&live->history, gpu, gpu_memory, &live->host);
 }
 
-static void follow_size(void) {
-#ifdef _WIN32
-  if (nvtop_windows_console_resized())
-    signal_resize_win = 1;
-#endif
-  if (!signal_resize_win && !signal_cont_received)
-    return;
-  signal_resize_win = 0;
-  signal_cont_received = 0;
-  endwin();
-  refresh();
-  clear();
-}
-
 int run_panels_mode(const struct nvtop_cli_options *cli) {
   static struct live live; // (the history is large for a stack)
   unsigned device_count = 0;
@@ -271,23 +394,21 @@ int run_panels_mode(const struct nvtop_cli_options *cli) {
   gpuinfo_populate_static_infos(&devices);
   live = (struct live){.cli = cli,
                        .devices = &devices,
-                       .host = {.cpu = -1.f},
+                       .host = {.cpu = -1.f, .power = -1.f},
                        .interval = cli->update_interval_set ? cli->update_interval : 1000,
                        .plain = !nvtop_locale_is_utf8() || nvtop_terminal_is_linux_console(),
                        .graphs = !cli->hide_plot};
   (void)panels_host_read(&live.host);
 
-  initscr();
-  set_up_colors(!cli->no_color && !getenv("NO_COLOR"));
-  cbreak();
-  noecho();
-  keypad(stdscr, TRUE);
-  curs_set(0);
+  if (!terminal_begin(!cli->no_color && !getenv("NO_COLOR"))) {
+    gpuinfo_shutdown_info_extraction(&devices);
+    return EXIT_FAILURE;
+  }
 
   nvtop_time last, now;
   bool first = true;
   while (!signal_exit && !gpuinfo_exit_request()) {
-    follow_size();
+    terminal_follow_size();
     nvtop_get_current_time(&now);
     double waited = first ? 0. : nvtop_difftime(last, now) * 1000.;
     // A load is that between two looks: the second one comes soon
@@ -303,13 +424,12 @@ int run_panels_mode(const struct nvtop_cli_options *cli) {
         cli->hide_processes ? NULL : panels_processes(&devices, &cli->process_filter, live.sort, &count);
     draw(&live, processes, count);
     const int pause = (live.history.count < 2 && live.interval > 250 ? 250 : live.interval) - (int)waited;
-    timeout(pause > 1 ? pause : 1);
-    const int key = getch();
+    const int key = terminal_key(pause > 1 ? pause : 1);
     if (key != ERR)
       take_key(&live, key, processes, count);
     free(processes);
   }
-  endwin();
+  terminal_end();
   gpuinfo_shutdown_info_extraction(&devices);
   if (gpuinfo_exit_request()) {
     fprintf(stderr, "%s\n", gpuinfo_exit_request());

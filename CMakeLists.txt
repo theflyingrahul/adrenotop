@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.18)
 #///////////////////////////////////////////////////////////////////#
 
 # The targets and the files keep nvtop's names, so that its changes can be merged; the programs are called adrenotop
-project(nvtop VERSION 4.0.0
+project(nvtop VERSION 0.1.0
   LANGUAGES C CXX)
 
 option(NVTOP_BUILD_LAYOUT_PREVIEW "Build the interactive layout preview with simulated GPUs" OFF)

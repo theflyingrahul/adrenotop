@@ -187,6 +187,7 @@ struct gpuinfo_dynamic_info {
   unsigned int mem_clock_speed;       // Device clock speed in MHz
   unsigned int mem_clock_speed_max;   // Maximum clock speed in MHz
   unsigned int gpu_util_rate;         // GPU utilization rate in %
+  float gpu_util_exact;               // The same before it was rounded; 0: not given
   unsigned int mem_util_rate;         // MEM utilization rate in %
   unsigned int hvx_util_rate;         // Qualcomm NPU HVX utilization rate in %
   unsigned int hmx_util_rate;         // Qualcomm NPU HMX utilization rate in %
@@ -313,6 +314,8 @@ struct gpu_process {
   uint64_t dec_engine_used;            // Time in nanoseconds this process spent using the GPU decoder
   uint64_t gpu_cycles;                 // Number of GPU cycles spent in the GPU gfx engine
   unsigned gpu_usage;                  // Percentage of GPU used by the process
+  float gpu_usage_exact;               // The same before it was rounded; 0: not given
+  float cpu_usage_exact;               // cpu_usage before it was rounded; 0: not given
   unsigned encode_usage;               // Percentage of GPU encoder used by the process
   unsigned decode_usage;               // Percentage of GPU decoder used by the process
   unsigned long long gpu_memory_usage; // Memory used by the process

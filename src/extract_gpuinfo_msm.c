@@ -353,6 +353,9 @@ static bool parse_drm_fdinfo_msm(struct gpu_info *info, FILE *fdinfo_file, struc
       SET_GPUINFO_PROCESS(
           process_info, gpu_usage,
           busy_usage_from_time_usage_round(process_info->gfx_engine_used, cache_entry->engine_render, time_elapsed));
+      if (time_elapsed)
+        process_info->gpu_usage_exact =
+            (float)(100. * (double)(process_info->gfx_engine_used - cache_entry->engine_render) / (double)time_elapsed);
     }
   } else {
     cache_entry = calloc(1, sizeof(*cache_entry));

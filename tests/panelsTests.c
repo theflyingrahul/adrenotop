@@ -74,7 +74,7 @@ static char *text_of(const struct panel_canvas *canvas, bool color, bool plain) 
   char *text = NULL;
   size_t size;
   FILE *output = open_memstream(&text, &size);
-  panels_write(output, canvas, color, plain);
+  panels_write(output, canvas, color ? panel_look_color : panel_look_text, plain);
   fclose(output);
   return text;
 }
@@ -181,7 +181,7 @@ static int show(unsigned width, unsigned height) {
     SET_GPUINFO_PROCESS(process, cpu_usage, programs[i].cpu);
     SET_GPUINFO_PROCESS(process, cpu_memory_res, (unsigned long)programs[i].mib << 20);
   }
-  struct panel_host load = {.memory_total = 32ull << 30};
+  struct panel_host load = {.memory_total = 32ull << 30, .power = 24.6f};
   for (unsigned i = 0; i < 400; ++i) {
     const unsigned slow = i / 9 * 37 % 60, wave = i % 80 < 40 ? i % 80 : 80 - i % 80;
     load.cpu = (float)(8 + slow / 3 + i * 13 % 11);
@@ -203,7 +203,7 @@ static int show(unsigned width, unsigned height) {
   struct panel_canvas canvas;
   if (!list || !panels_compose(&canvas, &view, width, height, NULL))
     return 1;
-  panels_write(stdout, &canvas, true, false);
+  panels_write(stdout, &canvas, panel_look_color, false);
   panels_free(&canvas);
   free(list);
   return 0;

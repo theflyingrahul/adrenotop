@@ -1,5 +1,5 @@
 .\" Manpage for adrenotop-aggregate
-.\" Contact maxime.schmitt91@gmail.com
+.\" Made from the manual of nvtop by Maxime Schmitt and contributors
 
 .TH adrenotop-aggregate 1 "@TODAY_MANPAGE@" "Version @nvtop_VERSION_MAJOR@.@nvtop_VERSION_MINOR@.@nvtop_VERSION_PATCH@" "User Commands"
 
@@ -139,4 +139,9 @@ them from untrusted text.
 .BR ssh (1)
 
 .SH AUTHOR
-Written by Maxime Schmitt and contributors.
+adrenotop is by Rahul Pon, made from nvtop 4.0.0 by Maxime Schmitt and contributors
+(https://github.com/Syllo/nvtop). The arrangement of its screen follows nvitop by
+Xuehai Pan (https://github.com/XuehaiPan/nvitop).
+
+.SH REPORTING BUGS
+https://github.com/theflyingrahul/adrenotop/issues; please not to the authors of nvtop.

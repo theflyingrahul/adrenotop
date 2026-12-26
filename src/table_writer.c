@@ -42,7 +42,7 @@ void print_table(FILE *output, const char *host, time_t now, struct list_head *d
   const unsigned width = options->width < panels_min_width ? panels_min_width : options->width;
   struct panel_canvas canvas;
   if (panels_compose(&canvas, &view, width, 0, NULL)) {
-    panels_write(output, &canvas, options->color, options->plain);
+    panels_write(output, &canvas, options->color ? panel_look_color : panel_look_text, options->plain);
     panels_free(&canvas);
   } else {
     fprintf(output, "Not enough memory\n");

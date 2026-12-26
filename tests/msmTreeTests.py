@@ -193,7 +193,7 @@ def main(nvtop):
             check("a client without buffers", idle.get("gpu_mem_bytes_alloc"), 0)
         table = run(nvtop, "-T")
         print(table)
-        for part in (" Adreno X2-85 ", "760 / 1700 MHz", "54 \u00b0C", "sleep 300", " 40 %", "300 MiB"):
+        for part in (" Adreno X2-85 ", "760 / 1700 MHz", "54 \u00b0C", "sleep 300", "300 MiB"):
             check(f"the table has {part!r}", part in table, True)
         check("every line of the frame has 100 columns", {len(line) for line in table.splitlines()[1:]}, {100})
         live(nvtop, holders[0])

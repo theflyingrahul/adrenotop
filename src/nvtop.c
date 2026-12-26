@@ -105,7 +105,9 @@ static const char helpstring[] =
                                  "\n"
                                  "See 'man adrenotop' for more information.\n";
 
-static const char originString[] = "Made from nvtop, https://github.com/Syllo/nvtop";
+static const char originString[] =
+    "Copyright (C) 2026 Rahul Pon\n"
+    "Made from nvtop 4.0.0, https://github.com/Syllo/nvtop\n" NVTOP_COPYRIGHT;
 static const char versionString[] = "adrenotop version " NVTOP_VERSION_STRING;
 
 // Backends that provide HVX/HMX metrics get the NPU-specific default plots.
@@ -199,7 +201,7 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       printf("%s\n%s\n", versionString, originString);
       exit(EXIT_SUCCESS);
     case 'h':
-      printf("adrenotop " NVTOP_VERSION_STRING " - " NVTOP_COPYRIGHT "\n" NVTOP_LICENSE "\n%s\n\n%s", originString, helpstring);
+      printf("adrenotop " NVTOP_VERSION_STRING "\n%s\n" NVTOP_LICENSE "\n\n%s", originString, helpstring);
       exit(EXIT_SUCCESS);
     case 'c':
       cli->custom_config_file_path = optarg;

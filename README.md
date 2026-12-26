@@ -1,5 +1,7 @@
 # adrenotop
 
+Version 0.1: new, and tried on few machines so far (see [what is not there yet](#not-there-yet)).
+
 What the GPU is doing and which program keeps it busy: load, clock, temperature, power and memory, with the processes below. One tool for Linux, macOS
 (with the Adreno driver of xnu-msm) and Windows, made for the Adreno X2-85 of a Snapdragon X2 laptop.
 
@@ -30,6 +32,15 @@ nvtop's support for other GPUs is still in the source and is not tested here. It
 targets keep nvtop's names so that its later changes can be merged; so does the format of the snapshots, which both programs read
 ([docs/snapshot-format.md](docs/snapshot-format.md)). The settings are adrenotop's own: `~/.config/adrenotop/interface.ini`.
 
+## Not there yet
+
+| | |
+| --- | --- |
+| Windows on Snapdragon X | no speed of the fan: Windows has none to give on these laptops. No signal but "end" for a process |
+| Linux | tested with a made-up Adreno only; the power needs root |
+| macOS | the new screen was not run there yet |
+| Encoder, decoder, NPU | only as JSON (`-s`) and in `--classic`, where a driver reports them |
+
 ## Building
 
 CMake, a C and C++ compiler, ncurses:
@@ -38,6 +49,10 @@ CMake, a C and C++ compiler, ncurses:
 
 (the tests with `-DBUILD_TESTING=ON`). Windows and macOS: [docs/snapdragon-x2.md](docs/snapdragon-x2.md).
 
-## License
+## Credits and license
 
-GPL-3.0-or-later, as nvtop: [COPYING](COPYING).
+- [nvtop](https://github.com/Syllo/nvtop), Copyright (C) 2017-2026 Maxime Schmitt and contributors: what adrenotop is made from.
+- [nvitop](https://github.com/XuehaiPan/nvitop) by Xuehai Pan: the model for the screen.
+- The changes: Copyright (C) 2026 Rahul Pon.
+
+GPL-3.0-or-later, as nvtop: [COPYING](COPYING). Bugs of adrenotop belong [here](https://github.com/theflyingrahul/adrenotop/issues), not to nvtop.

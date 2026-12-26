@@ -409,6 +409,7 @@ void gpuinfo_apple_add_process(struct gpu_info *gpu_info, pid_t pid, bool gpu_us
 
     process = &gpu_info->processes[gpu_info->processes_count++];
     RESET_ALL(process->valid);
+    process->gpu_usage_exact = 0.f;
     process->pid = pid;
     process->type = gpu_process_graphical_compute;
   }

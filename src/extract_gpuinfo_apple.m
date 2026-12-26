@@ -422,6 +422,7 @@ static void gpuinfo_apple_get_running_processes(struct gpu_info *_gpu_info) {
     if (gpuinfo_apple_parse_process_sample(cf_props, &sample)) {
       bool gpu_usage_valid = false;
       unsigned gpu_usage = 0;
+      float gpu_usage_exact = 0.f;
       uint64_t registry_entry_id = 0;
       if (IORegistryEntryGetRegistryEntryID(child, &registry_entry_id) == kIOReturnSuccess) {
         const struct apple_process_cache_id client_id = {.registry_entry_id = registry_entry_id,
@@ -440,6 +441,8 @@ static void gpuinfo_apple_get_running_processes(struct gpu_info *_gpu_info) {
                 nvtop_difftime_u64(cache_entry->last_measurement_tstamp, current_time);
             gpu_usage_valid =
                 gpuinfo_apple_calculate_gpu_usage(cache_entry->gpu_time, sample.gpu_time, time_elapsed, &gpu_usage);
+            if (gpu_usage_valid && time_elapsed)
+              gpu_usage_exact = (float)(100. * (double)(sample.gpu_time - cache_entry->gpu_time) / (double)time_elapsed);
           }
         } else {
           cache_entry = calloc(1, sizeof(*cache_entry));
@@ -459,6 +462,10 @@ static void gpuinfo_apple_get_running_processes(struct gpu_info *_gpu_info) {
       }
 
       gpuinfo_apple_add_process(_gpu_info, sample.pid, gpu_usage_valid, gpu_usage);
+      for (unsigned i = 0; gpu_usage_valid && i < _gpu_info->processes_count; ++i) {
+        if (_gpu_info->processes[i].pid == sample.pid)
+          _gpu_info->processes[i].gpu_usage_exact += gpu_usage_exact;
+      }
       if (sample.memory_valid)
         gpuinfo_apple_add_process_memory(_gpu_info, sample.pid, sample.resource_bytes, sample.surface_bytes);
     }

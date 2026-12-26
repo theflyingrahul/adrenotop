@@ -219,7 +219,7 @@ if(WINDOWS_SUPPORT)
   target_link_libraries(nvtop PRIVATE pdh cfgmgr32 psapi advapi32 user32 winpthread)
   set_source_files_properties(get_process_info_windows.c extract_gpuinfo_windows.c
     PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
-  set_source_files_properties(panels_host.c PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
+  set_source_files_properties(panels_host.c panels_live.c PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
   # One file that runs without the MSYS2 it was built with
   target_link_options(nvtop PRIVATE -static)
 endif()

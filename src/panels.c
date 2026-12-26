@@ -142,6 +142,28 @@ static void format_bytes(char *text, size_t size, unsigned long long bytes) {
   snprintf(text, size, unit && value < (unit >= 3 ? 99.95 : 9.95) ? "%.1f %s" : "%.0f %s", value, units[unit]);
 }
 
+// Small loads with a decimal: rounded, a computer at rest is a wall of zeros
+static void format_percent(char *text, size_t size, double percent) {
+  if (percent <= 0.)
+    snprintf(text, size, "0 %%");
+  else if (percent < .05)
+    snprintf(text, size, "<0.1 %%");
+  else
+    snprintf(text, size, percent < 9.95 ? "%.1f %%" : "%.0f %%", percent);
+}
+
+static double gpu_load(const struct gpu_process *process) {
+  return process->gpu_usage_exact > 0.f && process->gpu_usage_exact < 100.f ? process->gpu_usage_exact : process->gpu_usage;
+}
+
+static double cpu_load(const struct gpu_process *process) {
+  return process->cpu_usage_exact > 0.f ? process->cpu_usage_exact : process->cpu_usage;
+}
+
+static double device_load(const struct gpuinfo_dynamic_info *now) {
+  return !GPUINFO_DYNAMIC_FIELD_VALID(now, gpu_util_rate) ? -1. : now->gpu_util_exact > 0.f ? now->gpu_util_exact : now->gpu_util_rate;
+}
+
 static enum panel_style load_style(double percent) {
   return percent < 50. ? panel_low : percent < 85. ? panel_middle : panel_high;
 }
@@ -198,11 +220,11 @@ void panels_program_name(const struct gpu_process *process, char *name, size_t s
 static unsigned long long sort_value(const struct gpu_process *process, enum panel_sort sort) {
   switch (sort) {
   case panel_sort_gpu:
-    return GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) ? process->gpu_usage + 1ull : 0;
+    return GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) ? (unsigned long long)(gpu_load(process) * 1000.) + 1 : 0;
   case panel_sort_gpu_memory:
     return GPUINFO_PROCESS_FIELD_VALID(process, gpu_memory_usage) ? process->gpu_memory_usage + 1 : 0;
   case panel_sort_cpu:
-    return GPUINFO_PROCESS_FIELD_VALID(process, cpu_usage) ? process->cpu_usage + 1ull : 0;
+    return GPUINFO_PROCESS_FIELD_VALID(process, cpu_usage) ? (unsigned long long)(cpu_load(process) * 1000.) + 1 : 0;
   case panel_sort_memory:
     return GPUINFO_PROCESS_FIELD_VALID(process, cpu_memory_res) ? process->cpu_memory_res + 1ull : 0;
   default:
@@ -275,7 +297,9 @@ static void put_gauge(struct panel_canvas *canvas, unsigned row, unsigned column
     // label, bar, " 100 %", two columns, the longest text beside a bar
     const unsigned bar = room > 4 + 6 + 2 + 19 + 4 ? room - 4 - 6 - 2 - 19 : 4;
     const unsigned taken = put_bar(canvas, row, column + 4, bar, style, percent);
-    put_format(canvas, row, column + 4 + taken + (taken != 0), 6, style, "%.0f %%", percent > 100. ? 100. : percent);
+    char text[16];
+    format_percent(text, sizeof(text), percent > 100. ? 100. : percent);
+    put_text(canvas, row, column + 4 + taken + (taken != 0), 6, style, text);
   }
   put_text_right(canvas, row, column + room, beside_columns, panel_text, beside);
 }
@@ -362,7 +386,7 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
   }
 
   const unsigned room = middle - 3;
-  double percent = GPUINFO_DYNAMIC_FIELD_VALID(now, gpu_util_rate) ? now->gpu_util_rate : -1.;
+  double percent = device_load(now);
   put_gauge(canvas, row + 1, 2, room, "GPU", load_style(percent), percent, "");
   const bool has_used = GPUINFO_DYNAMIC_FIELD_VALID(now, used_memory), has_total = GPUINFO_DYNAMIC_FIELD_VALID(now, total_memory);
   if (has_used)
@@ -392,6 +416,8 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
   if (GPUINFO_DYNAMIC_FIELD_VALID(now, power_draw)) {
     if (wide && GPUINFO_DYNAMIC_FIELD_VALID(now, power_draw_max))
       snprintf(text, sizeof(text), "%.1f / %.0f W", now->power_draw / 1000., now->power_draw_max / 1000.);
+    else if (now->power_draw < 1000)
+      snprintf(text, sizeof(text), "%u mW", now->power_draw); // (an Adreno at rest takes a few)
     else
       snprintf(text, sizeof(text), "%.1f W", now->power_draw / 1000.);
   }
@@ -406,11 +432,13 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
            : now->gpu_temp + 10 >= fixed->temperature_slowdown_threshold ? panel_middle
                                                                          : panel_text;
   put_metric(canvas, row + 1, second, 4, 8, "Temp", text, heat);
-  snprintf(text, sizeof(text), "-");
+  // Many laptops have no speed of the fan to give, and some no fan
   if (GPUINFO_DYNAMIC_FIELD_VALID(now, fan_rpm))
     snprintf(text, sizeof(text), "%u RPM", now->fan_rpm);
   else if (GPUINFO_DYNAMIC_FIELD_VALID(now, fan_speed))
     snprintf(text, sizeof(text), "%u %%", now->fan_speed);
+  else
+    return;
   put_metric(canvas, row + 2, second, 4, 8, "Fan", text, panel_text);
 }
 
@@ -425,9 +453,16 @@ static void host_memory_text(const struct panel_host *host, char *text, size_t s
   snprintf(text, size, "%s / %s", used, total);
 }
 
+static void host_power_text(const struct panel_host *host, char *text, size_t size) {
+  text[0] = '\0';
+  if (host->power > 0.f)
+    snprintf(text, size, "computer %.1f W", host->power);
+}
+
 static void host_row(struct panel_canvas *canvas, unsigned row, unsigned middle, const struct panel_host *host) {
   char text[80];
-  put_gauge(canvas, row, 2, middle - 3, "CPU", panel_cpu, host->cpu, "");
+  host_power_text(host, text, sizeof(text));
+  put_gauge(canvas, row, 2, middle - 3, "CPU", panel_cpu, host->cpu, text);
   host_memory_text(host, text, sizeof(text));
   put_gauge(canvas, row, middle + 2, canvas->width - 1 - middle - 3, "RAM", panel_memory, host_memory_percent(host), text);
 }
@@ -435,13 +470,16 @@ static void host_row(struct panel_canvas *canvas, unsigned row, unsigned middle,
 // What a graph shows, over its oldest end
 static void put_caption(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, const char *label, enum panel_style style,
                         double percent, const char *beside) {
-  char text[96];
+  char text[96], load[16];
   if (4 + strlen(label) + 7 + strlen(beside) > room)
     beside = "";
   if (percent < 0.)
     snprintf(text, sizeof(text), " %s  - ", label);
   else
-    snprintf(text, sizeof(text), beside[0] ? " %s  %.0f %%  %s " : " %s  %.0f %%%s ", label, percent, beside);
+  {
+    format_percent(load, sizeof(load), percent);
+    snprintf(text, sizeof(text), beside[0] ? " %s  %s  %s " : " %s  %s%s ", label, load, beside);
+  }
   put_text(canvas, row, column, room, style, text);
 }
 
@@ -459,7 +497,10 @@ static void history_panel(struct panel_canvas *canvas, unsigned row, unsigned mi
   double percent = history_value(history, history->gpu, 0);
   put_caption(canvas, row, 1, middle - 1, "GPU", load_style(percent), percent, "");
   put_caption(canvas, row + 2 * height, 1, middle - 1, "MEM", panel_gpu_memory, history_value(history, history->gpu_memory, 0), "");
-  put_caption(canvas, row, middle + 1, right, "CPU", panel_cpu, history_value(history, history->cpu, 0), "");
+  if (view->host)
+    host_power_text(view->host, text, sizeof(text));
+  put_caption(canvas, row, middle + 1, right, "CPU", panel_cpu, history_value(history, history->cpu, 0), text);
+  text[0] = '\0';
   if (view->host && view->host->memory_total)
     host_memory_text(view->host, text, sizeof(text));
   put_caption(canvas, row + 2 * height, middle + 1, right, "RAM", panel_memory, history_value(history, history->memory, 0), text);
@@ -508,7 +549,7 @@ static void process_row(struct panel_canvas *canvas, unsigned row, const struct 
                         bool selected) {
   const struct gpu_process *process = entry->process;
   const unsigned end = canvas->width - 1;
-  const bool busy = GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) && process->gpu_usage > 0;
+  const bool busy = GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) && gpu_load(process) >= .05;
   const enum panel_style style = busy ? panel_text : panel_faint;
   char text[512];
   size_t program;
@@ -523,15 +564,15 @@ static void process_row(struct panel_canvas *canvas, unsigned row, const struct 
            GPUINFO_PROCESS_FIELD_VALID(process, user_name) && strcmp(process->user_name, "N/A") != 0 ? process->user_name : "-");
   snprintf(text, sizeof(text), "-");
   if (GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage))
-    snprintf(text, sizeof(text), "%u %%", process->gpu_usage);
-  put_text_right(canvas, row, at->gpu, 6, busy ? load_style(process->gpu_usage) : panel_faint, text);
+    format_percent(text, sizeof(text), gpu_load(process));
+  put_text_right(canvas, row, at->gpu, 6, busy ? load_style(gpu_load(process)) : panel_faint, text);
   snprintf(text, sizeof(text), "-");
   if (GPUINFO_PROCESS_FIELD_VALID(process, gpu_memory_usage))
     format_bytes(text, sizeof(text), process->gpu_memory_usage);
   put_text_right(canvas, row, at->gpu_memory, 10, style, text);
   snprintf(text, sizeof(text), "-");
   if (GPUINFO_PROCESS_FIELD_VALID(process, cpu_usage))
-    snprintf(text, sizeof(text), "%u %%", process->cpu_usage);
+    format_percent(text, sizeof(text), cpu_load(process));
   put_text_right(canvas, row, at->cpu, 6, style, text);
   if (at->memory) {
     snprintf(text, sizeof(text), "-");
@@ -759,26 +800,35 @@ static void write_character(FILE *output, uint32_t c) {
             (int)(0x80 | (c & 0x3F)));
 }
 
-void panels_write(FILE *output, const struct panel_canvas *canvas, bool color, bool plain) {
-  static const char *const codes[panel_style_count] = {[panel_text] = "0",        [panel_strong] = "0;1",  [panel_faint] = "0;90",
-                                                       [panel_low] = "0;32",      [panel_middle] = "0;33", [panel_high] = "0;31",
-                                                       [panel_gpu_memory] = "0;35", [panel_cpu] = "0;36",    [panel_memory] = "0;34",
-                                                       [panel_key] = "0;1;36"};
-  for (unsigned row = 0; row < canvas->rows; ++row) {
-    const struct panel_cell *cells = &canvas->cells[row * canvas->width];
-    unsigned end = canvas->width, style = panel_text;
-    while (end && !cells[end - 1].arms && cells[end - 1].glyph == ' ')
-      end--;
-    for (unsigned column = 0; column < end; ++column) {
-      const uint32_t glyph = panels_glyph(&cells[column], plain);
-      if (color && glyph != ' ' && cells[column].style != style) {
-        style = cells[column].style;
-        fprintf(output, "\033[%sm", codes[style]);
-      }
-      if (glyph)
-        write_character(output, glyph);
+void panels_write_row(FILE *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain) {
+  static const char *const codes[2][panel_style_count] = {
+      {[panel_text] = "0", [panel_strong] = "0;1", [panel_faint] = "0;2", [panel_low] = "0", [panel_middle] = "0", [panel_high] = "0;1",
+       [panel_gpu_memory] = "0", [panel_cpu] = "0", [panel_memory] = "0", [panel_key] = "0;1"},
+      {[panel_text] = "0", [panel_strong] = "0;1", [panel_faint] = "0;90", [panel_low] = "0;32", [panel_middle] = "0;33", [panel_high] = "0;31",
+       [panel_gpu_memory] = "0;35", [panel_cpu] = "0;36", [panel_memory] = "0;34", [panel_key] = "0;1;36"}};
+  const struct panel_cell *cells = &canvas->cells[row * canvas->width];
+  unsigned end = canvas->width, style = panel_text;
+  bool selected = false;
+  while (end && !cells[end - 1].arms && !cells[end - 1].selected && cells[end - 1].glyph == ' ')
+    end--;
+  for (unsigned column = 0; column < end; ++column) {
+    const uint32_t glyph = panels_glyph(&cells[column], plain);
+    if (look != panel_look_text && ((glyph != ' ' && cells[column].style != style) || cells[column].selected != selected)) {
+      style = cells[column].style;
+      selected = cells[column].selected;
+      fprintf(output, "\033[%s%sm", codes[look == panel_look_color][style], selected ? ";7" : "");
     }
-    fputs(color && style != panel_text ? "\033[0m\n" : "\n", output);
+    if (glyph)
+      write_character(output, glyph);
+  }
+  if (look != panel_look_text && (style != panel_text || selected))
+    fputs("\033[0m", output);
+}
+
+void panels_write(FILE *output, const struct panel_canvas *canvas, enum panel_look look, bool plain) {
+  for (unsigned row = 0; row < canvas->rows; ++row) {
+    panels_write_row(output, canvas, row, look, plain);
+    fputc('\n', output);
   }
 }
 
@@ -799,7 +849,7 @@ void panels_devices_load(struct list_head *devices, float *gpu, float *gpu_memor
   list_for_each_entry(device, devices, list) {
     const struct gpuinfo_dynamic_info *now = &device->dynamic_info;
     if (GPUINFO_DYNAMIC_FIELD_VALID(now, gpu_util_rate)) {
-      load += now->gpu_util_rate;
+      load += device_load(now);
       loads++;
     }
     if (GPUINFO_DYNAMIC_FIELD_VALID(now, used_memory) && GPUINFO_DYNAMIC_FIELD_VALID(now, total_memory)) {
