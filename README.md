@@ -7,7 +7,7 @@ What the GPU is doing and which program keeps it busy: load, clock, temperature,
 
 ![adrenotop](screenshot/adrenotop.png)
 
-(made-up values: `panelsTests show 110 34`)
+(made-up values: `panelsTests show 110 36`)
 
     adrenotop           live, in the terminal; h shows the keys
     adrenotop -T        the same once, without the graphs
@@ -39,7 +39,8 @@ targets keep nvtop's names so that its later changes can be merged; so does the 
 | Windows on Snapdragon X | no speed of the fan: Windows has none to give on these laptops. No signal but "end" for a process |
 | Linux | tested with a made-up Adreno only; the power needs root |
 | macOS | the new screen was not run there yet |
-| Encoder, decoder, NPU | only as JSON (`-s`) and in `--classic`, where a driver reports them |
+| NPU | not shown |
+| States of the GPU by name | neither Windows nor the drivers here have them: the clock tells |
 
 ## Building
 

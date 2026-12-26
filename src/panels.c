@@ -164,6 +164,20 @@ static double device_load(const struct gpuinfo_dynamic_info *now) {
   return !GPUINFO_DYNAMIC_FIELD_VALID(now, gpu_util_rate) ? -1. : now->gpu_util_exact > 0.f ? now->gpu_util_exact : now->gpu_util_rate;
 }
 
+// "1.4 / 31.6 GiB": both in the unit of the second
+static void format_share(char *text, size_t size, unsigned long long used, unsigned long long total) {
+  char whole[32];
+  format_bytes(whole, sizeof(whole), total);
+  double value = (double)used;
+  const char *const unit = strchr(whole, ' ');
+  for (const char *const *step = (const char *const[]){" KiB", " MiB", " GiB", " TiB", NULL}; *step && strcmp(unit, " B"); ++step) {
+    value /= 1024.;
+    if (!strcmp(*step, unit))
+      break;
+  }
+  snprintf(text, size, value > 0. && value < .995 ? "%.2f / %s" : value < 99.95 ? "%.1f / %s" : "%.0f / %s", value, whole);
+}
+
 static enum panel_style load_style(double percent) {
   return percent < 50. ? panel_low : percent < 85. ? panel_middle : panel_high;
 }
@@ -271,8 +285,10 @@ struct panel_process *panels_processes(struct list_head *devices, const nvtop_in
 
 /* ---- bars and graphs ---- */
 
-// A bar of `room` columns for 100 %, an eighth of a column fine
-static unsigned put_bar(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, enum panel_style style, double percent) {
+// A bar of `room` columns for 100 %, an eighth of a column fine. The first `part` percent of it are in the style of the GPU's memory.
+static unsigned put_bar(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, enum panel_style style, double percent,
+                        double part) {
+  const unsigned first = part > 0. ? (unsigned)(part / 100. * room + .5) > 1 ? (unsigned)(part / 100. * room + .5) : 1 : 0;
   unsigned eighths = (unsigned)(percent / 100. * room * 8. + .5);
   if (eighths > room * 8)
     eighths = room * 8;
@@ -280,23 +296,23 @@ static unsigned put_bar(struct panel_canvas *canvas, unsigned row, unsigned colu
     eighths = 1;
   unsigned taken = 0;
   for (; eighths >= 8; eighths -= 8)
-    put_glyph(canvas, row, column + taken++, 0x2588, style);
+    put_glyph(canvas, row, column + taken, 0x2588, taken < first ? panel_gpu_memory : style), taken++;
   if (eighths)
-    put_glyph(canvas, row, column + taken++, 0x2590 - eighths, style);
+    put_glyph(canvas, row, column + taken, 0x2590 - eighths, taken < first ? panel_gpu_memory : style), taken++;
   return taken;
 }
 
 // "GPU ███▌ 14 %": the scale is the same for all bars with the same room
 static void put_gauge(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, const char *label, enum panel_style style,
-                      double percent, const char *beside) {
+                      double percent, double part, const char *beside) {
   const unsigned beside_columns = text_columns(beside);
   put_text(canvas, row, column, 3, panel_strong, label);
   if (percent < 0.) {
     put_text(canvas, row, column + 4, room - 4, panel_faint, "not known");
   } else {
     // label, bar, " 100 %", two columns, the longest text beside a bar
-    const unsigned bar = room > 4 + 6 + 2 + 19 + 4 ? room - 4 - 6 - 2 - 19 : 4;
-    const unsigned taken = put_bar(canvas, row, column + 4, bar, style, percent);
+    const unsigned bar = room > 4 + 6 + 2 + 15 + 4 ? room - 4 - 6 - 2 - 15 : 4;
+    const unsigned taken = put_bar(canvas, row, column + 4, bar, style, percent, part);
     char text[16];
     format_percent(text, sizeof(text), percent > 100. ? 100. : percent);
     put_text(canvas, row, column + 4 + taken + (taken != 0), 6, style, text);
@@ -365,12 +381,18 @@ static void put_metric(struct panel_canvas *canvas, unsigned row, unsigned colum
 
 static int in_unit(unsigned celsius, bool fahrenheit) { return (int)(fahrenheit ? (celsius * 9 + 2) / 5 + 32 : celsius); }
 
+// Whether a device has a third row: its engines, the clock of its memory
+static bool device_details(const struct gpu_info *device) {
+  return device->dynamic_info.engines_known || device->dynamic_info.heat_limit > 0.f ||
+         GPUINFO_DYNAMIC_FIELD_VALID(&device->dynamic_info, mem_clock_speed);
+}
+
 static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned middle, unsigned index, const struct gpu_info *device,
                          bool fahrenheit) {
   const struct gpuinfo_static_info *fixed = &device->static_info;
   const struct gpuinfo_dynamic_info *now = &device->dynamic_info;
   const unsigned end = canvas->width - 1;
-  char name[128], text[96], used[32], total[32];
+  char name[128], text[96];
 
   short_name(GPUINFO_STATIC_FIELD_VALID(fixed, device_name) ? fixed->device_name : "unknown device", name, sizeof(name));
   const char *where = device->pdev[0] ? device->pdev : gpuinfo_vendor_name(device);
@@ -387,16 +409,17 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
 
   const unsigned room = middle - 3;
   double percent = device_load(now);
-  put_gauge(canvas, row + 1, 2, room, "GPU", load_style(percent), percent, "");
+  put_gauge(canvas, row + 1, 2, room, "GPU", load_style(percent), percent, 0., "");
   const bool has_used = GPUINFO_DYNAMIC_FIELD_VALID(now, used_memory), has_total = GPUINFO_DYNAMIC_FIELD_VALID(now, total_memory);
-  if (has_used)
-    format_bytes(used, sizeof(used), now->used_memory);
-  if (has_total)
-    format_bytes(total, sizeof(total), now->total_memory);
-  snprintf(text, sizeof(text), "%s%s%s", has_used ? used : "", has_used && has_total ? " / " : has_total ? "of " : "",
-           has_total ? total : "");
+  text[0] = '\0';
+  if (has_used && has_total)
+    format_share(text, sizeof(text), now->used_memory, now->total_memory);
+  else if (has_used)
+    format_bytes(text, sizeof(text), now->used_memory);
+  else if (has_total)
+    snprintf(text, sizeof(text), "of "), format_bytes(text + 3, sizeof(text) - 3, now->total_memory);
   percent = has_used && has_total && now->total_memory ? 100. * (double)now->used_memory / (double)now->total_memory : -1.;
-  put_gauge(canvas, row + 2, 2, room, "MEM", panel_gpu_memory, percent, text);
+  put_gauge(canvas, row + 2, 2, room, "MEM", panel_gpu_memory, percent, 0., text);
 
   const unsigned left = middle + 2, space = end - left;
   const bool wide = space >= 37;
@@ -433,13 +456,36 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
                                                                          : panel_text;
   put_metric(canvas, row + 1, second, 4, 8, "Temp", text, heat);
   // Many laptops have no speed of the fan to give, and some no fan
-  if (GPUINFO_DYNAMIC_FIELD_VALID(now, fan_rpm))
-    snprintf(text, sizeof(text), "%u RPM", now->fan_rpm);
-  else if (GPUINFO_DYNAMIC_FIELD_VALID(now, fan_speed))
-    snprintf(text, sizeof(text), "%u %%", now->fan_speed);
-  else
+  const bool turns = GPUINFO_DYNAMIC_FIELD_VALID(now, fan_rpm), fan = turns || GPUINFO_DYNAMIC_FIELD_VALID(now, fan_speed);
+  if (fan) {
+    snprintf(text, sizeof(text), turns ? "%u RPM" : "%u %%", turns ? now->fan_rpm : now->fan_speed);
+    put_metric(canvas, row + 2, second, 4, 8, "Fan", text, panel_text);
+  }
+  if (!device_details(device))
     return;
-  put_metric(canvas, row + 2, second, 4, 8, "Fan", text, panel_text);
+  column = 2;
+  if (now->engines_known) {
+    const struct {
+      const char *name;
+      float load;
+    } engines[] = {{"3D", now->engine_3d}, {"Compute", now->engine_compute}, {"Video", now->engine_video}};
+    for (unsigned i = 0; i < ARRAY_SIZE(engines) && column + 14 < middle; ++i) {
+      column += put_text(canvas, row + 3, column, 8, panel_faint, engines[i].name) + 1;
+      format_percent(text, sizeof(text), engines[i].load);
+      put_text(canvas, row + 3, column, 6, engines[i].load >= .05f ? load_style(engines[i].load) : panel_faint, text);
+      column += 7;
+    }
+  }
+  if (GPUINFO_DYNAMIC_FIELD_VALID(now, mem_clock_speed)) {
+    snprintf(text, sizeof(text), "%u MHz", now->mem_clock_speed);
+    put_metric(canvas, row + 3, left, 5, first_value, "Mem", text, panel_text);
+  }
+  // How much heat takes from its speed
+  if (now->heat_limit > 0.f) {
+    const bool slowed = now->heat_limit < 99.5f;
+    snprintf(text, sizeof(text), slowed ? "to %.0f %%" : "no limit", now->heat_limit);
+    put_metric(canvas, row + 3, second, 4, 8, "Heat", text, slowed ? panel_high : panel_text);
+  }
 }
 
 static double host_memory_percent(const struct panel_host *host) {
@@ -447,39 +493,58 @@ static double host_memory_percent(const struct panel_host *host) {
 }
 
 static void host_memory_text(const struct panel_host *host, char *text, size_t size) {
-  char used[32], total[32];
-  format_bytes(used, sizeof(used), host->memory_used);
-  format_bytes(total, sizeof(total), host->memory_total);
-  snprintf(text, size, "%s / %s", used, total);
+  format_share(text, size, host->memory_used, host->memory_total);
 }
 
-static void host_power_text(const struct panel_host *host, char *text, size_t size) {
-  text[0] = '\0';
-  if (host->power > 0.f)
-    snprintf(text, size, "computer %.1f W", host->power);
-}
-
-static void host_row(struct panel_canvas *canvas, unsigned row, unsigned middle, const struct panel_host *host) {
-  char text[80];
-  host_power_text(host, text, sizeof(text));
-  put_gauge(canvas, row, 2, middle - 3, "CPU", panel_cpu, host->cpu, text);
+// The processors and the memory of the machine, in the columns of the devices: the bars can be compared
+static void host_panel(struct panel_canvas *canvas, unsigned row, unsigned middle, const struct panels_view *view) {
+  const struct panel_host *host = view->host;
+  const unsigned left = middle + 2, end = canvas->width - 1;
+  char text[96], of_gpus[32];
+  double shared = 0.;
+  struct gpu_info *device;
+  list_for_each_entry(device, view->devices, list) {
+    // What a GPU without memory of its own uses is in the machine's
+    const struct gpuinfo_dynamic_info *now = &device->dynamic_info;
+    if (device->static_info.integrated_graphics && GPUINFO_DYNAMIC_FIELD_VALID(now, used_memory))
+      shared += (double)now->used_memory;
+  }
+  if (shared > (double)host->memory_used)
+    shared = (double)host->memory_used;
+  put_text(canvas, row, 2, 12, panel_strong, " Computer ");
+  put_gauge(canvas, row + 1, 2, middle - 3, "CPU", panel_cpu, host->cpu, 0., "");
   host_memory_text(host, text, sizeof(text));
-  put_gauge(canvas, row, middle + 2, canvas->width - 1 - middle - 3, "RAM", panel_memory, host_memory_percent(host), text);
+  put_gauge(canvas, row + 2, 2, middle - 3, "RAM", panel_memory, host_memory_percent(host),
+            host->memory_total ? 100. * shared / (double)host->memory_total : 0., host->memory_total ? text : "");
+  snprintf(text, sizeof(text), "-");
+  if (host->power > 0.f)
+    snprintf(text, sizeof(text), "%.1f W", host->power);
+  put_metric(canvas, row + 1, left, 5, end - left >= 37 ? 15 : 8, "Power", text, panel_text);
+  if (host->memory_total && host->memory_used <= host->memory_total) {
+    unsigned column = left;
+    if (shared > 0.) {
+      format_bytes(of_gpus, sizeof(of_gpus), (unsigned long long)shared);
+      column += put_text(canvas, row + 2, column, 4, panel_gpu_memory, "GPU ");
+      column += put_text(canvas, row + 2, column, 10, panel_text, of_gpus) + 2;
+      format_bytes(of_gpus, sizeof(of_gpus), host->memory_used - (unsigned long long)shared);
+      column += put_text(canvas, row + 2, column, 5, panel_memory, "rest ");
+      column += put_text(canvas, row + 2, column, 10, panel_text, of_gpus) + 2;
+    }
+    format_bytes(of_gpus, sizeof(of_gpus), host->memory_total - host->memory_used);
+    if (column + 14 < end) {
+      column += put_text(canvas, row + 2, column, 5, panel_faint, "free ");
+      put_text(canvas, row + 2, column, 9, panel_text, of_gpus);
+    }
+  }
 }
 
 // What a graph shows, over its oldest end
 static void put_caption(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, const char *label, enum panel_style style,
-                        double percent, const char *beside) {
-  char text[96], load[16];
-  if (4 + strlen(label) + 7 + strlen(beside) > room)
-    beside = "";
-  if (percent < 0.)
-    snprintf(text, sizeof(text), " %s  - ", label);
-  else
-  {
+                        double percent) {
+  char text[64], load[16] = "-";
+  if (percent >= 0.)
     format_percent(load, sizeof(load), percent);
-    snprintf(text, sizeof(text), beside[0] ? " %s  %s  %s " : " %s  %s%s ", label, load, beside);
-  }
+  snprintf(text, sizeof(text), " %s  %s ", label, load);
   put_text(canvas, row, column, room, style, text);
 }
 
@@ -487,7 +552,6 @@ static void put_caption(struct panel_canvas *canvas, unsigned row, unsigned colu
 static void history_panel(struct panel_canvas *canvas, unsigned row, unsigned middle, unsigned height, const struct panels_view *view) {
   const struct panel_history *history = view->history;
   const unsigned end = canvas->width - 1, right = end - middle - 1;
-  char text[80] = "";
   put_graph(canvas, row, 1, middle - 1, height, history, history->gpu, true, panel_low, false);
   put_graph(canvas, row + height + 1, 1, middle - 1, height, history, history->gpu_memory, false, panel_gpu_memory, true);
   put_graph(canvas, row, middle + 1, right, height, history, history->cpu, false, panel_cpu, false);
@@ -495,15 +559,10 @@ static void history_panel(struct panel_canvas *canvas, unsigned row, unsigned mi
   put_ticks(canvas, row + height, 1, middle, view->interval);
   put_ticks(canvas, row + height, middle + 1, end, view->interval);
   double percent = history_value(history, history->gpu, 0);
-  put_caption(canvas, row, 1, middle - 1, "GPU", load_style(percent), percent, "");
-  put_caption(canvas, row + 2 * height, 1, middle - 1, "MEM", panel_gpu_memory, history_value(history, history->gpu_memory, 0), "");
-  if (view->host)
-    host_power_text(view->host, text, sizeof(text));
-  put_caption(canvas, row, middle + 1, right, "CPU", panel_cpu, history_value(history, history->cpu, 0), text);
-  text[0] = '\0';
-  if (view->host && view->host->memory_total)
-    host_memory_text(view->host, text, sizeof(text));
-  put_caption(canvas, row + 2 * height, middle + 1, right, "RAM", panel_memory, history_value(history, history->memory, 0), text);
+  put_caption(canvas, row, 1, middle - 1, "GPU", load_style(percent), percent);
+  put_caption(canvas, row + 2 * height, 1, middle - 1, "MEM", panel_gpu_memory, history_value(history, history->gpu_memory, 0));
+  put_caption(canvas, row, middle + 1, right, "CPU", panel_cpu, history_value(history, history->cpu, 0));
+  put_caption(canvas, row + 2 * height, middle + 1, right, "RAM", panel_memory, history_value(history, history->memory, 0));
 }
 
 struct process_columns {
@@ -520,7 +579,7 @@ static struct process_columns process_columns(unsigned width, bool devices) {
   at.gpu = column += (width >= 100 ? 14 : 10) + 6;
   at.gpu_memory = column += 11;
   at.cpu = column += 7;
-  if (width >= 92)
+  if (width >= 80)
     at.memory = column += 11;
   at.command = column + 3;
   return at;
@@ -633,36 +692,46 @@ void panels_free(struct panel_canvas *canvas) {
 
 bool panels_compose(struct panel_canvas *canvas, struct panels_view *view, unsigned width, unsigned height, unsigned *page) {
   struct gpu_info *device;
-  unsigned devices = 0, index = 0;
-  list_for_each_entry(device, view->devices, list) devices++;
+  unsigned all_devices = 0, devices = 0, index = 0, device_rows = 0;
 
-  // Rows: a title, three for each device, the frame's last, the keys. In a small terminal not all devices have room.
+  // Rows: a title, those of the devices, of the computer, of the graphs, of the processes, the frame's last, the keys. In a small terminal
+  // not all devices have room.
   const bool listed = view->processes != NULL || view->help;
-  const unsigned around = 2 + (view->keys ? 1 : 0), all_devices = devices;
-  if (height && devices > 1 && around + 3 * devices + (listed ? 3 : 0) > height)
-    devices = height > around + 6 ? (height - around - (listed ? 3 : 0)) / 3 : 1;
-  const unsigned fixed = around + 3 * (devices ? devices : 1);
-  // At least five processes stay in view; where there are fewer than fit the graphs take the rows
-  const unsigned with_least = fixed + 2 + (listed ? 2 + 5 : 0);
-  const unsigned with_all = fixed + 2 + (listed ? 2 + (view->help ? 9 : view->process_count < 5 ? 5 : view->process_count) : 0);
-  unsigned graph = 0;
-  if (view->history && height > with_least + 4) {
-    const unsigned small = listed ? 2 + height / 12 : height, large = listed ? height / 5 : height;
-    graph = (height - with_least) / 2 < small ? (height - with_least) / 2 : small;
-    if (height > with_all && (height - with_all) / 2 > graph)
-      graph = (height - with_all) / 2 < large ? (height - with_all) / 2 : large > graph ? large : graph;
+  const unsigned around = 2 + (view->keys ? 1 : 0);
+  list_for_each_entry(device, view->devices, list) {
+    const unsigned rows = device_details(device) ? 4 : 3;
+    if (devices == all_devices && (!height || !devices || around + device_rows + rows + (listed ? 3 : 0) <= height)) {
+      device_rows += rows;
+      devices++;
+    }
+    all_devices++;
   }
-  const unsigned host_rows = graph ? 2 * graph + 2 : view->host && (!height || fixed + 2 + (listed ? 3 : 0) <= height) ? 2 : 0;
+  if (!devices)
+    device_rows = 3;
+  // At least five processes stay in view; where there are fewer than fit the graphs take the rows
+  const unsigned least = listed ? 2 + 5 : 0, all = listed ? 2 + (view->help ? 9 : view->process_count < 5 ? 5 : view->process_count) : 0;
+  unsigned fixed = around + device_rows;
+  const unsigned host_rows = view->host && (!height || fixed + 3 + (listed ? 3 : 0) <= height) ? 3 : 0;
+  fixed += host_rows;
+  unsigned graph = 0;
+  if (view->history && height >= fixed + 2 + least + 4) {
+    const unsigned with_least = (height - fixed - 2 - least) / 2, with_all = height > fixed + 2 + all ? (height - fixed - 2 - all) / 2 : 0;
+    const unsigned small = listed ? 2 + height / 12 : height, large = listed ? height / 5 : height;
+    graph = with_least < small ? with_least : small;
+    if (with_all > graph && large > graph)
+      graph = with_all < large ? with_all : large;
+  }
+  const unsigned graph_rows = graph ? 2 * graph + 2 : 0;
   unsigned list_rows = 0;
   if (listed) {
     const unsigned wanted = view->help ? 9 : view->process_count ? view->process_count : 1;
     list_rows = wanted;
     if (height) {
-      const unsigned taken = fixed + host_rows + 2;
+      const unsigned taken = fixed + graph_rows + 2;
       list_rows = height > taken ? height - taken : 1;
     }
   }
-  const unsigned rows = fixed + host_rows + (listed ? 2 + list_rows : 0);
+  const unsigned rows = fixed + graph_rows + (listed ? 2 + list_rows : 0);
 
   *canvas = (struct panel_canvas){.width = width, .height = rows > height && height ? height : rows};
   canvas->cells = calloc((size_t)width * canvas->height, sizeof(*canvas->cells));
@@ -688,36 +757,45 @@ bool panels_compose(struct panel_canvas *canvas, struct panels_view *view, unsig
 
   // The frame first: texts go over its lines
   const unsigned bottom = rows - 1 - (view->keys ? 1 : 0);
-  const unsigned devices_end = 1 + 3 * (devices ? devices : 1);
-  for (unsigned i = 0; i < (devices ? devices : 1); ++i)
-    draw_row(canvas, 1 + 3 * i, 0, end);
+  const unsigned host_at = 1 + device_rows, graphs_at = host_at + host_rows, list_at = graphs_at + graph_rows;
+  unsigned row = 1;
+  draw_row(canvas, 1, 0, end);
+  list_for_each_entry(device, view->devices, list) {
+    if (index == devices)
+      break;
+    draw_row(canvas, row, 0, end);
+    row += device_details(device) ? 4 : 3;
+    index++;
+  }
   if (host_rows)
-    draw_row(canvas, devices_end, 0, end);
-  if (graph)
-    draw_row(canvas, devices_end + 1 + graph, 0, end);
+    draw_row(canvas, host_at, 0, end);
+  if (graph) {
+    draw_row(canvas, graphs_at, 0, end);
+    draw_row(canvas, graphs_at + 1 + graph, 0, end);
+  }
   if (listed)
-    draw_row(canvas, devices_end + host_rows, 0, end);
+    draw_row(canvas, list_at, 0, end);
   draw_row(canvas, bottom, 0, end);
   draw_column(canvas, 0, 1, bottom);
   draw_column(canvas, end, 1, bottom);
-  if (devices || host_rows)
-    draw_column(canvas, middle, devices ? 1 : devices_end, devices_end + host_rows);
+  if (devices || host_rows || graph)
+    draw_column(canvas, middle, devices ? 1 : host_at, list_at);
 
-  unsigned row = 1;
+  row = 1;
+  index = 0;
   list_for_each_entry(device, view->devices, list) {
     if (index == devices)
       break;
     device_panel(canvas, row, middle, index++, device, view->fahrenheit);
-    row += 3;
+    row += device_details(device) ? 4 : 3;
   }
   if (!devices)
     put_text(canvas, 2, 4, width - 6, panel_text, "No GPU to monitor");
-  row = devices_end;
+  if (host_rows)
+    host_panel(canvas, host_at, middle, view);
   if (graph)
-    history_panel(canvas, row + 1, middle, graph, view);
-  else if (host_rows)
-    host_row(canvas, row + 1, middle, view->host);
-  row += host_rows;
+    history_panel(canvas, graphs_at + 1, middle, graph, view);
+  row = list_at;
 
   if (view->help) {
     put_text(canvas, row, 2, 6, panel_strong, " Keys ");
@@ -788,19 +866,45 @@ uint32_t panels_glyph(const struct panel_cell *cell, bool plain) {
   }
 }
 
-static void write_character(FILE *output, uint32_t c) {
-  if (c < 0x80)
-    fputc((int)c, output);
-  else if (c < 0x800)
-    fprintf(output, "%c%c", (int)(0xC0 | c >> 6), (int)(0x80 | (c & 0x3F)));
-  else if (c < 0x10000)
-    fprintf(output, "%c%c%c", (int)(0xE0 | c >> 12), (int)(0x80 | (c >> 6 & 0x3F)), (int)(0x80 | (c & 0x3F)));
-  else
-    fprintf(output, "%c%c%c%c", (int)(0xF0 | c >> 18), (int)(0x80 | (c >> 12 & 0x3F)), (int)(0x80 | (c >> 6 & 0x3F)),
-            (int)(0x80 | (c & 0x3F)));
+void panels_output_add(struct panel_output *output, const char *text, size_t length) {
+  if (output->length + length > output->room) {
+    const size_t room = (output->length + length) * 2 + 4096;
+    char *larger = output->room && !output->data ? NULL : realloc(output->data, room);
+    if (!larger) {
+      free(output->data);
+      *output = (struct panel_output){.room = 1}; // nothing more is added
+      return;
+    }
+    output->data = larger;
+    output->room = room;
+  }
+  memcpy(output->data + output->length, text, length);
+  output->length += length;
 }
 
-void panels_write_row(FILE *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain) {
+static void write_character(struct panel_output *output, uint32_t c) {
+  char bytes[4];
+  size_t length = 0;
+  if (c < 0x80) {
+    bytes[length++] = (char)c;
+  } else {
+    if (c < 0x800) {
+      bytes[length++] = (char)(0xC0 | c >> 6);
+    } else {
+      if (c < 0x10000) {
+        bytes[length++] = (char)(0xE0 | c >> 12);
+      } else {
+        bytes[length++] = (char)(0xF0 | c >> 18);
+        bytes[length++] = (char)(0x80 | (c >> 12 & 0x3F));
+      }
+      bytes[length++] = (char)(0x80 | (c >> 6 & 0x3F));
+    }
+    bytes[length++] = (char)(0x80 | (c & 0x3F));
+  }
+  panels_output_add(output, bytes, length);
+}
+
+void panels_write_row(struct panel_output *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain) {
   static const char *const codes[2][panel_style_count] = {
       {[panel_text] = "0", [panel_strong] = "0;1", [panel_faint] = "0;2", [panel_low] = "0", [panel_middle] = "0", [panel_high] = "0;1",
        [panel_gpu_memory] = "0", [panel_cpu] = "0", [panel_memory] = "0", [panel_key] = "0;1"},
@@ -816,20 +920,29 @@ void panels_write_row(FILE *output, const struct panel_canvas *canvas, unsigned 
     if (look != panel_look_text && ((glyph != ' ' && cells[column].style != style) || cells[column].selected != selected)) {
       style = cells[column].style;
       selected = cells[column].selected;
-      fprintf(output, "\033[%s%sm", codes[look == panel_look_color][style], selected ? ";7" : "");
+      char code[24];
+      panels_output_add(output, code, (size_t)snprintf(code, sizeof(code), "\033[%s%sm", codes[look == panel_look_color][style], selected ? ";7" : ""));
     }
     if (glyph)
       write_character(output, glyph);
   }
   if (look != panel_look_text && (style != panel_text || selected))
-    fputs("\033[0m", output);
+    panels_output_add(output, "\033[0m", 4);
 }
 
 void panels_write(FILE *output, const struct panel_canvas *canvas, enum panel_look look, bool plain) {
+  struct panel_output text = {0};
   for (unsigned row = 0; row < canvas->rows; ++row) {
-    panels_write_row(output, canvas, row, look, plain);
-    fputc('\n', output);
+    panels_write_row(&text, canvas, row, look, plain);
+    panels_output_add(&text, "\n", 1);
   }
+#ifdef _WIN32
+  if (text.data && nvtop_windows_console_write(fileno(output), text.data, text.length))
+    text.length = 0;
+#endif
+  if (text.data)
+    fwrite(text.data, 1, text.length, output);
+  free(text.data);
 }
 
 void panels_history_add(struct panel_history *history, float gpu, float gpu_memory, const struct panel_host *host) {

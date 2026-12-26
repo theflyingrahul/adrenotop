@@ -20,6 +20,8 @@ The screen is one frame: for each device its load, memory, clock, power,
 temperature and fan; the history of the devices together (load upwards, memory
 downwards) beside that of the processors and the memory of the machine; and the
 processes, those with no load on the device in the background.
+In the panel of the computer the bar of its memory begins with the part of
+GPUs that have none of their own. \fBHeat\fR tells whether it slows the GPU.
 A \fB\-\fR marks what a driver does not report. It does not mean zero.
 
 .SH KEYS

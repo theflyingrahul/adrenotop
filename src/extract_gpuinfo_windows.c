@@ -107,7 +107,7 @@ static bool kmt_get(UINT adapter, int type, void *data, UINT size) {
 }
 
 // What an engine does, by the name the counters give its type
-enum engine_kind { engine_3d, engine_compute, engine_encode, engine_decode, engine_other };
+enum engine_kind { engine_3d, engine_compute, engine_encode, engine_decode, engine_video, engine_other };
 
 struct engine_key {
   LUID luid;
@@ -142,7 +142,7 @@ static struct engine_time *engine_times;
 
 static PDH_HQUERY query;
 static PDH_HCOUNTER counter_engine, counter_process_dedicated, counter_process_shared, counter_adapter_dedicated,
-    counter_adapter_shared, counter_power, counter_temperature;
+    counter_adapter_shared, counter_power, counter_temperature, counter_limit;
 static uint64_t last_collection; // In 100 ns, 0: none
 static uint64_t collection_interval;
 
@@ -188,8 +188,13 @@ static bool gpuinfo_windows_init(void) {
     return false;
   // A set of counters that this Windows does not have leaves its values unknown
   PdhAddEnglishCounterW(query, L"\\GPU Engine(*)\\Running Time", 0, &counter_engine);
-  PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Dedicated Usage", 0, &counter_process_dedicated);
-  PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Shared Usage", 0, &counter_process_shared);
+  // What a process has in memory. "Dedicated" and "Shared Usage", which the Task Manager shows, also count what belongs to others: all the windows
+  // for the program that puts them on the screen.
+  if (PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Local Usage", 0, &counter_process_dedicated) != ERROR_SUCCESS ||
+      PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Non Local Usage", 0, &counter_process_shared) != ERROR_SUCCESS) {
+    PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Dedicated Usage", 0, &counter_process_dedicated);
+    PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Shared Usage", 0, &counter_process_shared);
+  }
   PdhAddEnglishCounterW(query, L"\\GPU Adapter Memory(*)\\Dedicated Usage", 0, &counter_adapter_dedicated);
   PdhAddEnglishCounterW(query, L"\\GPU Adapter Memory(*)\\Shared Usage", 0, &counter_adapter_shared);
   return true;
@@ -210,7 +215,7 @@ static void gpuinfo_windows_shutdown(void) {
     PdhCloseQuery(query);
   query = NULL;
   counter_engine = counter_process_dedicated = counter_process_shared = counter_adapter_dedicated =
-      counter_adapter_shared = counter_power = counter_temperature = NULL;
+      counter_adapter_shared = counter_power = counter_temperature = counter_limit = NULL;
   last_collection = 0;
   if (gdi32)
     FreeLibrary(gdi32);
@@ -293,6 +298,9 @@ static bool gpuinfo_windows_get_device_handles(struct list_head *devices, unsign
                gpu_infos[i].thermal_zone);
       if (PdhAddEnglishCounterW(query, path, 0, &counter_temperature) != ERROR_SUCCESS)
         gpu_infos[i].thermal_zone[0] = L'\0';
+      swprintf(path, ARRAY_SIZE(path), L"\\Thermal Zone Information(%ls)\\%% Passive Limit", gpu_infos[i].thermal_zone);
+      if (gpu_infos[i].thermal_zone[0] && PdhAddEnglishCounterW(query, path, 0, &counter_limit) != ERROR_SUCCESS)
+        counter_limit = NULL;
     }
     break;
   }
@@ -402,6 +410,9 @@ static enum engine_kind kind_of_engine(const WCHAR *type) {
     return engine_encode;
   if (!_wcsnicmp(type, L"VideoDecode", 11) || !_wcsnicmp(type, L"Video Decode", 12))
     return engine_decode;
+  // An Adreno's are called "Video Engine 1" and "VideoProcessing": it is not said what they do
+  if (!_wcsnicmp(type, L"Video", 5))
+    return engine_video;
   return engine_other;
 }
 
@@ -490,7 +501,7 @@ static void add_process_engines(struct gpu_info_windows *gpu_info) {
     } else if (kind == engine_decode) {
       SET_GPUINFO_PROCESS(process, decode_usage,
                           GPUINFO_PROCESS_FIELD_VALID(process, decode_usage) ? process->decode_usage + usage : usage);
-    } else if (kind == engine_3d || kind == engine_compute) {
+    } else if (kind == engine_3d || kind == engine_compute || kind == engine_video) {
       // As Task Manager does: the busiest engine is the process's load
       if (!GPUINFO_PROCESS_FIELD_VALID(process, gpu_usage) || usage > process->gpu_usage)
         SET_GPUINFO_PROCESS(process, gpu_usage, usage);
@@ -556,9 +567,10 @@ static void gpuinfo_windows_refresh_dynamic_info(struct gpu_info *_gpu_info) {
 
   if (collection_interval) {
     // As Task Manager does: the busiest of the engines
-    uint64_t busiest = 0, encode = 0, decode = 0;
+    uint64_t busiest = 0, encode = 0, decode = 0, by_kind[engine_other + 1] = {0};
     for (unsigned i = 0; i < max_engines; ++i) {
       const uint64_t running = gpu_info->engine_running[i];
+      by_kind[gpu_info->engine_kinds[i]] = MYMAX(by_kind[gpu_info->engine_kinds[i]], running);
       if (gpu_info->engine_kinds[i] == engine_encode)
         encode = MYMAX(encode, running);
       else if (gpu_info->engine_kinds[i] == engine_decode)
@@ -568,6 +580,11 @@ static void gpuinfo_windows_refresh_dynamic_info(struct gpu_info *_gpu_info) {
     }
     SET_GPUINFO_DYNAMIC(dynamic_info, gpu_util_rate, percent_of_interval(busiest));
     dynamic_info->gpu_util_exact = exact_percent_of_interval(busiest);
+    dynamic_info->engines_known = true;
+    dynamic_info->engine_3d = exact_percent_of_interval(by_kind[engine_3d]);
+    dynamic_info->engine_compute = exact_percent_of_interval(by_kind[engine_compute]);
+    dynamic_info->engine_video =
+        exact_percent_of_interval(MYMAX(by_kind[engine_video], MYMAX(by_kind[engine_encode], by_kind[engine_decode])));
     gpu_info->base.gpu_util_rate_measured = true;
     if (encode)
       SET_GPUINFO_DYNAMIC(dynamic_info, encoder_rate, percent_of_interval(encode));
@@ -590,11 +607,15 @@ static void gpuinfo_windows_refresh_dynamic_info(struct gpu_info *_gpu_info) {
       SET_GPUINFO_DYNAMIC(dynamic_info, gpu_temp, (adapter.temperature + 5) / 10);
     if (adapter.fan_rpm)
       SET_GPUINFO_DYNAMIC(dynamic_info, fan_rpm, adapter.fan_rpm);
+    // (its highest value is not asked for: 38 GHz, says the driver of the X2)
+    if (adapter.memory_frequency)
+      SET_GPUINFO_DYNAMIC(dynamic_info, mem_clock_speed, (unsigned)(adapter.memory_frequency / 1000000));
   }
   // Tenths of a kelvin
   if (gpu_info->thermal_zone[0] && !GPUINFO_DYNAMIC_FIELD_VALID(dynamic_info, gpu_temp) &&
       single_value(counter_temperature, &value) && value > 2731.5)
     SET_GPUINFO_DYNAMIC(dynamic_info, gpu_temp, (unsigned)((value - 2731.5) / 10. + 0.5));
+  dynamic_info->heat_limit = gpu_info->thermal_zone[0] && single_value(counter_limit, &value) && value > 0. ? (float)value : 0.f;
   if (gpu_info->soc_energy && single_value(counter_power, &value) && value >= 0.)
     SET_GPUINFO_DYNAMIC(dynamic_info, power_draw, (unsigned)(value + 0.5)); // Milliwatts
 

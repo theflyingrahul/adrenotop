@@ -3284,7 +3284,7 @@ static void draw_help(struct nvtop_interface *interface) {
   wattr_set(stdscr, A_BOLD, 0, NULL);
   mvwaddnstr(stdscr, 0, 2, "adrenotop " NVTOP_VERSION_STRING, max(0, cols - 3));
   wattr_set(stdscr, A_NORMAL, 0, NULL);
-  waddnstr(stdscr, " - made from nvtop, " NVTOP_COPYRIGHT, max(0, cols - 1 - getcurx(stdscr)));
+  waddnstr(stdscr, " - " NVTOP_COPYRIGHT, max(0, cols - 1 - getcurx(stdscr)));
   if (rows > 2)
     mvwaddnstr(stdscr, 1, 2, NVTOP_LICENSE " For command-line options, run: man adrenotop",
                max(0, cols - 3));

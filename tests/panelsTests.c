@@ -52,6 +52,11 @@ static void make_devices(struct list_head *devices, unsigned count, unsigned pro
     KNOWN(6, used_memory, 1023ull << 20);
     KNOWN(7, total_memory, 128ull << 30);
     KNOWN(8, fan_rpm, 2900);
+    KNOWN(4, mem_clock_speed, 1600);
+    device->dynamic_info.engines_known = known >> 5 & 1;
+    device->dynamic_info.engine_3d = 33.3f;
+    device->dynamic_info.heat_limit = known >> 3 & 1 ? 60.f : 0.f;
+    device->static_info.integrated_graphics = d == 0;
     device->processes = processes_of[d];
     device->processes_count = processes;
     for (unsigned p = 0; p < processes; ++p) {
@@ -195,6 +200,11 @@ static int show(unsigned width, unsigned height) {
   SET_GPUINFO_DYNAMIC(&device->dynamic_info, power_draw, 12400);
   SET_GPUINFO_DYNAMIC(&device->dynamic_info, fan_rpm, 2900);
   SET_GPUINFO_DYNAMIC(&device->dynamic_info, used_memory, 3890ull << 20);
+  SET_GPUINFO_DYNAMIC(&device->dynamic_info, mem_clock_speed, 4200);
+  device->dynamic_info.engines_known = true;
+  device->dynamic_info.engine_3d = 58.f;
+  device->dynamic_info.engine_compute = 3.2f;
+  device->dynamic_info.heat_limit = 100.f;
   SET_GPUINFO_DYNAMIC(&device->dynamic_info, total_memory, 32ull << 30);
   unsigned count;
   struct panel_process *list = panels_processes(&devices, NULL, panel_sort_gpu, &count);
@@ -225,7 +235,7 @@ int main(int argc, char **argv) {
   char *text = table(&devices, (struct nvtop_table_options){.width = 100, .host = &host, .fahrenheit = true});
   check(strstr(text, "Qualcomm Adreno X2-85 ") && !strstr(text, "(R)"), "the short name", text);
   check(strstr(text, "1700 / 1700 MHz") && strstr(text, "219 \xC2\xB0" "F") && strstr(text, "123.5 / 300 W") && strstr(text, "2900 RPM"), "the values", text);
-  check(strstr(text, " 100 %") && strstr(text, "1.0 GiB / 128 GiB") && strstr(text, " 12 %") && strstr(text, "16.0 GiB / 32.0 GiB"), "the loads", text);
+  check(strstr(text, " 100 %") && strstr(text, "1.0 / 128 GiB") && strstr(text, " 12 %") && strstr(text, "16.0 / 32.0 GiB") && strstr(text, "GPU 1023 MiB") == NULL, "the loads", text);
   check(strstr(text, " c.exe --flag C:\\x") && strstr(text, " firefox -contentproc") && strstr(text, " WindowServer "), "programs without directories", text);
   const char *busiest = strstr(text, " 1002 "), *next = strstr(text, " 1003 "), *idle = strstr(text, " 1001 "), *unknown = strstr(text, " 1000 ");
   check(busiest && next && idle && unknown && busiest < next && next < idle && idle < unknown, "the busiest first", text);
@@ -235,7 +245,7 @@ int main(int argc, char **argv) {
   // Nothing known
   make_devices(&devices, 1, 1, 0);
   text = table(&devices, (struct nvtop_table_options){.width = 80});
-  check(strstr(text, "GPU not known") && strstr(text, "MEM not known") && !strstr(text, "RAM "), "nothing known", text);
+  check(strstr(text, "GPU not known") && strstr(text, "MEM not known") && !strstr(text, "Computer"), "nothing known", text);
   free(text);
 
   // Without processes, with colours, in ASCII

@@ -63,14 +63,12 @@ static bool terminal_begin(bool color) {
   // (without quick edit: a click would stop the output)
   (void)SetConsoleMode(console_in, ENABLE_PROCESSED_INPUT | ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS);
   look = color ? panel_look_color : panel_look_mono;
-  setvbuf(stdout, NULL, _IOFBF, 1 << 16);
-  fputs("\033[?1049h\033[?25l", stdout);
+  (void)nvtop_windows_console_write(fileno(stdout), "\033[?1049h\033[?25l", 14);
   return true;
 }
 
 static void terminal_end(void) {
-  fputs("\033[0m\033[?25h\033[?1049l", stdout);
-  fflush(stdout);
+  (void)nvtop_windows_console_write(fileno(stdout), "\033[0m\033[?25h\033[?1049l", 18);
   (void)SetConsoleMode(console_out, mode_out);
   (void)SetConsoleMode(console_in, mode_in);
 }
@@ -85,24 +83,45 @@ static void terminal_size(int *rows, int *columns) {
   }
 }
 
+// What is on the screen: only rows that differ are sent
+static struct panel_canvas on_screen;
+
+static void terminal_write(const char *text, size_t length) { (void)nvtop_windows_console_write(fileno(stdout), text, length); }
+
 static void terminal_show(const struct panel_canvas *canvas, bool plain) {
-  fputs("\033[?2026h", stdout); // all of it at once
+  struct panel_output text = {0};
+  const bool same_size = on_screen.cells && on_screen.width == canvas->width && on_screen.height == canvas->height;
+  const size_t row_bytes = canvas->width * sizeof(*canvas->cells);
+  panels_output_add(&text, "\033[?2026h", 8); // all of it at once
+  if (!same_size)
+    panels_output_add(&text, "\033[0m\033[2J", 8);
   for (unsigned row = 0; row < canvas->height; ++row) {
-    printf("\033[%u;1H", row + 1);
-    if (row < canvas->rows)
-      panels_write_row(stdout, canvas, row, look, plain);
+    char place[16];
+    if (same_size && !memcmp(&canvas->cells[row * canvas->width], &on_screen.cells[row * canvas->width], row_bytes))
+      continue;
+    panels_output_add(&text, place, (size_t)snprintf(place, sizeof(place), "\033[%u;1H", row + 1));
+    panels_write_row(&text, canvas, row, look, plain);
     // Behind a full line the cursor is still on its last character: that one would be cleared
     const struct panel_cell *last = &canvas->cells[(row + 1) * canvas->width - 1];
-    if (row >= canvas->rows || (!last->arms && last->glyph == ' ' && !last->selected))
-      fputs("\033[K", stdout);
+    if (!last->arms && last->glyph == ' ' && !last->selected)
+      panels_output_add(&text, "\033[K", 3);
   }
-  fputs("\033[?2026l", stdout);
-  fflush(stdout);
+  panels_output_add(&text, "\033[?2026l", 8);
+  if (text.data)
+    terminal_write(text.data, text.length);
+  free(text.data);
+  if (!same_size) {
+    panels_free(&on_screen);
+    on_screen = (struct panel_canvas){.width = canvas->width, .height = canvas->height, .cells = malloc(row_bytes * canvas->height)};
+  }
+  if (on_screen.cells)
+    memcpy(on_screen.cells, canvas->cells, row_bytes * canvas->height);
 }
 
 static void terminal_message(const char *first, const char *second) {
-  printf("\033[0m\033[2J\033[H%s\033[2;1H%s", first, second);
-  fflush(stdout);
+  char text[160];
+  panels_free(&on_screen);
+  terminal_write(text, (size_t)snprintf(text, sizeof(text), "\033[0m\033[2J\033[H%s\033[2;1H%s", first, second));
 }
 
 static int terminal_key(int milliseconds) {

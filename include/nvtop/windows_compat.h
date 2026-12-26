@@ -77,6 +77,12 @@ int nvtop_windows_kill(pid_t pid, int signal);
 // now on; 0 if it is none
 int nvtop_windows_console_columns(int file);
 
+void nvtop_windows_sleep(int milliseconds);
+
+// Writes UTF-8 to the console that the file is, in one piece: through the C
+// library every character is a call of its own. 0 if it is none
+int nvtop_windows_console_write(int file, const char *text, size_t length);
+
 // Whether the console has another size than at the last call
 int nvtop_windows_console_resized(void);
 

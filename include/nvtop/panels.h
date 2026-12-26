@@ -97,7 +97,14 @@ enum panel_look { panel_look_text, panel_look_mono, panel_look_color };
 
 // Writes the canvas as lines of text; one row of it, without the end of the line
 void panels_write(FILE *output, const struct panel_canvas *canvas, enum panel_look look, bool plain);
-void panels_write_row(FILE *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain);
+
+// Text that grows; data is NULL once there was no memory for it
+struct panel_output {
+  char *data;
+  size_t length, room;
+};
+void panels_output_add(struct panel_output *output, const char *text, size_t length);
+void panels_write_row(struct panel_output *output, const struct panel_canvas *canvas, unsigned row, enum panel_look look, bool plain);
 
 void panels_history_add(struct panel_history *history, float gpu, float gpu_memory, const struct panel_host *host);
 // The load and the memory of the devices together, in percent, for the history

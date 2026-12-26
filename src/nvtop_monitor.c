@@ -170,7 +170,9 @@ int run_snapshot_mode(const struct nvtop_cli_options *cli) {
   int update_interval = cli->update_interval_set ? cli->update_interval : 100;
 
   do {
-#if _POSIX_C_SOURCE >= 199309L
+#ifdef _WIN32
+    nvtop_windows_sleep(update_interval);
+#elif _POSIX_C_SOURCE >= 199309L
     struct timespec tv = {.tv_sec = update_interval / 1000, .tv_nsec = (update_interval % 1000) * 1000000};
     nanosleep(&tv, &tv);
 #else

@@ -9,10 +9,13 @@ One tool on the three systems of the HP OmniBook 5. `adrenotop` is the live view
 | Clock | devfreq `cur_freq` | `Core Clock(MHz)`: what the GMU was last asked for, 0 while the GPU is off | `D3DKMTQueryAdapterInfo`, node 0 |
 | Temperature | the hottest `gpu*` thermal zone | mean of the SMC keys `Tg..`, else `Temperature(C)` | ACPI zone `QCOM0F91` ("GPU Thermal Zone") |
 | Power | powercap zone `igpu` of `qcom_spel`; root only, see below | IOReport `Energy Model` / `GPU Energy`, there after `sudo sysctl kern.qcom_spel=1` | counter `Energy Meter(gpu)` |
-| Fan | N/A | SMC key `F0Ac`, the machine's only fan | N/A |
+| Fan | N/A | SMC key `F0Ac`, the machine's only fan | N/A: no interface of Windows has it, the driver says 0 |
 | Memory in use | the processes' resident memory, shared buffers once | `Alloc system memory` | counter `GPU Adapter Memory` |
+| Engines | N/A | N/A | counter `GPU Engine`: 3D, compute, video |
+| Limit by heat | N/A | N/A | counter `Thermal Zone Information`, `% Passive Limit` |
+| Power of the computer | N/A | N/A | counter `Energy Meter(system)` |
 | Load of a process | `drm-engine-gpu` | `AppUsage`, `accumulatedGPUTime` | counter `GPU Engine` |
-| Memory of a process | `drm-resident-memory` | `ResourceBytes` + `SurfaceBytes` of its client | counter `GPU Process Memory` |
+| Memory of a process | `drm-resident-memory` | `ResourceBytes` + `SurfaceBytes` of its client | counter `GPU Process Memory`, local and non-local usage |
 
 The power is the SoC's own count of energy (SPEL) in all three cases.
 

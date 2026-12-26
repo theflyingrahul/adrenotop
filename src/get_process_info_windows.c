@@ -174,6 +174,32 @@ int nvtop_windows_console_columns(int file) {
   return info.srWindow.Right - info.srWindow.Left + 1;
 }
 
+void nvtop_windows_sleep(int milliseconds) { Sleep((DWORD)milliseconds); }
+
+int nvtop_windows_console_write(int file, const char *text, size_t length) {
+  HANDLE console = (HANDLE)_get_osfhandle(file);
+  DWORD mode, written;
+  if (!GetConsoleMode(console, &mode))
+    return 0;
+  const int wide = MultiByteToWideChar(CP_UTF8, 0, text, (int)length, NULL, 0);
+  WCHAR *characters = wide > 0 ? malloc((size_t)wide * sizeof(*characters)) : NULL;
+  if (!characters)
+    return 0;
+  MultiByteToWideChar(CP_UTF8, 0, text, (int)length, characters, wide);
+  // (a call takes some 32000 characters at most; not between the halves of one)
+  int done = 0;
+  while (done < wide) {
+    int part = wide - done > 16000 ? 16000 : wide - done;
+    if (done + part < wide && characters[done + part] >= 0xDC00 && characters[done + part] < 0xE000)
+      part--;
+    if (!WriteConsoleW(console, characters + done, (DWORD)part, &written, NULL) || !written)
+      break;
+    done += (int)written;
+  }
+  free(characters);
+  return 1;
+}
+
 void nvtop_windows_console_utf8(void) { SetConsoleOutputCP(CP_UTF8); }
 
 int nvtop_windows_rename(const char *from, const char *to) {

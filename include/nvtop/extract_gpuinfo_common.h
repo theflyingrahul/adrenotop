@@ -188,6 +188,9 @@ struct gpuinfo_dynamic_info {
   unsigned int mem_clock_speed_max;   // Maximum clock speed in MHz
   unsigned int gpu_util_rate;         // GPU utilization rate in %
   float gpu_util_exact;               // The same before it was rounded; 0: not given
+  bool engines_known;                 // Whether the next three are, in percent
+  float engine_3d, engine_compute, engine_video;
+  float heat_limit;                   // What is left of the speed because of heat, in percent; 0: not given
   unsigned int mem_util_rate;         // MEM utilization rate in %
   unsigned int hvx_util_rate;         // Qualcomm NPU HVX utilization rate in %
   unsigned int hmx_util_rate;         // Qualcomm NPU HMX utilization rate in %
