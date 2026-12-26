@@ -14,8 +14,8 @@ adrenotop-aggregate \- show the GPUs of several machines in one adrenotop
 
 .SH DESCRIPTION
 .B adrenotop-aggregate
-reads the streams written by \fBnvtop \-l\fR on several machines and merges
-them into one stream. Pipe it to \fBnvtop \-R \-\fR to monitor all their
+reads the streams written by \fBadrenotop \-l\fR on several machines and merges
+them into one stream. Pipe it to \fBadrenotop \-R \-\fR to monitor all their
 devices together, or save it to replay later.
 
 .SH EXAMPLES
@@ -27,10 +27,10 @@ Monitor machines \fBa\fR and \fBb\fR, refreshing once per second.
 Replay two recordings together, as they were recorded.
 .TP
 .B adrenotop\-aggregate \-\-log aggregate.log 'ssh a adrenotop \-l' 'ssh b adrenotop \-l' > merged.jsonseq
-Record both machines; replay later with \fBnvtop \-R merged.jsonseq\fR.
+Record both machines; replay later with \fBadrenotop \-R merged.jsonseq\fR.
 .TP
 .B adrenotop\-aggregate \-\-save\-config \-\-log aggregate.log 'ssh a adrenotop \-l' 'ssh b adrenotop \-l'
-Save the sources and options. Then \fBnvtop\-aggregate | adrenotop \-R \-\fR is enough.
+Save the sources and options. Then \fBadrenotop\-aggregate | adrenotop \-R \-\fR is enough.
 
 .SH SOURCES
 .TP
@@ -41,10 +41,10 @@ between attempts (see \fB\-\-retry\-for\fR).
 Commands have no terminal: they cannot ask for a password (see \fBNOTES\fR).
 .TP
 .BI @ path
-A file or named pipe holding a stream written by \fBnvtop \-l\fR.
+A file or named pipe holding a stream written by \fBadrenotop \-l\fR.
 .PP
-Only streams from \fBnvtop \-l\fR are read. A source sending anything else,
-such as the output of \fBnvtop \-s\fR, is stopped.
+Only streams from \fBadrenotop \-l\fR are read. A source sending anything else,
+such as the output of \fBadrenotop \-s\fR, is stopped.
 
 .SH READING THE MERGED DISPLAY
 .TP
@@ -62,7 +62,7 @@ A slow or silent source never holds up the others.
 .B Timing
 Each source keeps its own recorded pace, so recordings replay together.
 The merged stream updates as often as the fastest source.
-Set it with \fB\-d\fR in the sources' \fBnvtop \-l\fR.
+Set it with \fB\-d\fR in the sources' \fBadrenotop \-l\fR.
 .PP
 adrenotop-aggregate exits when all its sources have ended or when adrenotop exits.
 It then stops the commands it started.

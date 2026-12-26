@@ -73,6 +73,10 @@ void nvtop_windows_console_utf8(void);
 int nvtop_windows_kill(pid_t pid, int signal);
 #define kill(pid, signal) nvtop_windows_kill(pid, signal)
 
+// The columns of the console that the file is, which takes ANSI colours from
+// now on; 0 if it is none
+int nvtop_windows_console_columns(int file);
+
 // Whether the console has another size than at the last call
 int nvtop_windows_console_resized(void);
 

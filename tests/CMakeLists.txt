@@ -35,23 +35,25 @@ if(BUILD_TESTING AND PANTHOR_SUPPORT AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 if(BUILD_TESTING AND UNIX)
-  add_executable(tableTests tableTests.c
+  add_executable(panelsTests panelsTests.c
+    ${PROJECT_SOURCE_DIR}/src/panels.c
+    ${PROJECT_SOURCE_DIR}/src/table_writer.c
     ${PROJECT_SOURCE_DIR}/src/process_filter.c
     ${PROJECT_SOURCE_DIR}/src/extract_gpuinfo.c
     ${PROJECT_SOURCE_DIR}/src/time.c)
-  target_include_directories(tableTests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include)
-  target_compile_definitions(tableTests PRIVATE _GNU_SOURCE)
+  target_include_directories(panelsTests PRIVATE ${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include)
+  target_compile_definitions(panelsTests PRIVATE _GNU_SOURCE)
   if(HAS_REALLOCARRAY)
-    target_compile_definitions(tableTests PRIVATE HAS_REALLOCARRAY)
+    target_compile_definitions(panelsTests PRIVATE HAS_REALLOCARRAY)
   endif()
-  set_property(TARGET tableTests PROPERTY C_STANDARD 11)
-  target_compile_options(tableTests PRIVATE -ffunction-sections -fdata-sections)
-  target_link_libraries(tableTests PRIVATE ncurses m)
+  set_property(TARGET panelsTests PROPERTY C_STANDARD 11)
+  target_compile_options(panelsTests PRIVATE -ffunction-sections -fdata-sections)
+  target_link_libraries(panelsTests PRIVATE ncurses m)
   if(NOT APPLE)
-    target_link_options(tableTests PRIVATE -Wl,--gc-sections)
+    target_link_options(panelsTests PRIVATE -Wl,--gc-sections)
   endif()
-  add_sanitizers(tableTests)
-  add_test(NAME Table COMMAND tableTests)
+  add_sanitizers(panelsTests)
+  add_test(NAME Panels COMMAND panelsTests)
 endif()
 
 # nvtop itself on the made-up files of an Adreno, in a mount namespace
@@ -178,6 +180,9 @@ if(BUILD_TESTING AND NVTOP_BUILD_LAYOUT_PREVIEW AND UNIX)
       add_executable(processFilterCliTests processFilterCliFixture.c
         ${PROJECT_SOURCE_DIR}/src/nvtop.c ${PROJECT_SOURCE_DIR}/src/nvtop_monitor.c
         ${PROJECT_SOURCE_DIR}/src/table_writer.c
+        ${PROJECT_SOURCE_DIR}/src/panels.c
+        ${PROJECT_SOURCE_DIR}/src/panels_host.c
+        ${PROJECT_SOURCE_DIR}/src/panels_live.c
         ${PROJECT_SOURCE_DIR}/src/nvtop_replay.c
         ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
         ${interface_runtime_sources})
@@ -206,6 +211,9 @@ endif()
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(snapshotTests snapshotTests.c
     ${PROJECT_SOURCE_DIR}/src/table_writer.c
+    ${PROJECT_SOURCE_DIR}/src/panels.c
+    ${PROJECT_SOURCE_DIR}/src/panels_host.c
+    ${PROJECT_SOURCE_DIR}/src/panels_live.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
     ${PROJECT_SOURCE_DIR}/src/interface.c
@@ -275,6 +283,9 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # and taking the updates from a pipe or a file
   add_executable(replayTests replayTests.c
     ${PROJECT_SOURCE_DIR}/src/table_writer.c
+    ${PROJECT_SOURCE_DIR}/src/panels.c
+    ${PROJECT_SOURCE_DIR}/src/panels_host.c
+    ${PROJECT_SOURCE_DIR}/src/panels_live.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
     ${PROJECT_SOURCE_DIR}/src/interface.c

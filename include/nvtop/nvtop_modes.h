@@ -54,6 +54,7 @@ struct nvtop_cli_options {
   bool show_snapshot;
   bool loop_snapshot;
   bool show_table;
+  bool classic; // nvtop's own interface, also taken when an option of it is given
   char *replay_path; // Path of the snapshots to show, "-" for stdin
   char *custom_config_file_path;
   char *filter_user;
@@ -93,7 +94,9 @@ void handle_pending_resize(struct nvtop_interface *interface);
 int run_snapshot_mode(const struct nvtop_cli_options *cli);
 // nvtop_monitor.c: the stats of the local devices as a table, once (-T)
 int run_table_mode(const struct nvtop_cli_options *cli);
-// nvtop_monitor.c: the ncurses interface monitoring the local devices
+// panels_live.c: the live view
+int run_panels_mode(const struct nvtop_cli_options *cli);
+// nvtop_monitor.c: nvtop's own ncurses interface monitoring the local devices
 int run_interactive_mode(const struct nvtop_cli_options *cli);
 // nvtop_replay.c: the interface, showing the devices of the snapshots read
 // from a file, a named pipe or stdin

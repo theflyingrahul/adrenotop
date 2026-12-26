@@ -16,8 +16,31 @@ shows device activity, memory usage, history charts and the processes using
 your GPUs and other supported accelerators.
 The readings available depend on the device and its driver.
 .PP
-Start with \fBnvtop\fR, press \fBF1\fR for help, and use \fBF2\fR to customize
-the display. Preferences are saved automatically when you exit cleanly.
+The screen is one frame: for each device its load, memory, clock, power,
+temperature and fan; the history of the devices together (load upwards, memory
+downwards) beside that of the processors and the memory of the machine; and the
+processes, those with no load on the device in the background.
+A \fB\-\fR marks what a driver does not report. It does not mean zero.
+
+.SH KEYS
+.TP
+.B Up, Down, Page Up, Page Down, Home, End
+Select a process.
+.TP
+.B s, S
+Sort by the next column, by the one before.
+.TP
+.B k
+End the selected process, after a question.
+.TP
+.B g
+Graphs on and off.
+.TP
+.B +, \-
+Refresh more often, less often.
+.TP
+.B h, Esc, q
+Help; back; quit.
 
 .SH EXAMPLES
 .TP
@@ -46,7 +69,13 @@ Replay a recording.
 Monitor another machine from a shell supporting process substitution,
 such as Bash. \fBssh \-n\fR leaves the keyboard available to adrenotop.
 
-.SH READING THE SCREEN
+.SH THE CLASSIC INTERFACE
+The one of nvtop, from which adrenotop was made, is there with
+\fB\-\-classic\fR, with \fB\-R\fR and with the options that only it has.
+Press \fBF1\fR in it for help, and \fBF2\fR to customize it. Its preferences
+are saved when you exit cleanly. The next sections are about it.
+
+.SH READING THE CLASSIC SCREEN
 .TP
 .B Device headers
 Each header identifies a device and shows its current readings: clocks,
@@ -334,8 +363,8 @@ Hide these users' processes; separate names with commas.
 .SS Output and replay
 .TP
 .B \-T, \-\-table
-Print the devices and their processes once, as a text table of 80 columns, and
-exit. It measures for 1.1 seconds; use \fB\-d\fR to change it.
+Print the devices and their processes once and exit: as wide as the terminal,
+at most 120 columns, or 100 into a file, without colors there. It measures for 1.1 seconds; use \fB\-d\fR to change it.
 .TP
 .B \-s, \-\-snapshot
 Print one JSON snapshot and exit.
@@ -359,7 +388,7 @@ Print the version and exit.
 .SH RECORDING AND REPLAY
 \fB\-l\fR writes a JSON text sequence (RFC 7464), with record separators
 (RS, byte 0x1E) around each snapshot. Read it with \fBjq \-\-seq\fR,
-save it to a file, or pipe it to \fBnvtop \-R \-\fR.
+save it to a file, or pipe it to \fBadrenotop \-R \-\fR.
 A single \fB\-s\fR snapshot cannot be replayed.
 .PP
 Replay follows the recorded timing, catches up after stalls and skips gaps

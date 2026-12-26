@@ -27,14 +27,19 @@
 #include <stdio.h>
 #include <time.h>
 
+struct panel_host;
+
 struct nvtop_table_options {
   bool fahrenheit;
   bool hide_processes;
   const nvtop_interface_option *process_filter;
+  const struct panel_host *host; // NULL: not shown
+  unsigned width;                // columns
+  bool color, plain;             // with ANSI colours; in ASCII
 };
 
-// Writes the state of the devices as a table of 80 columns of plain text, for
-// people: what a device does not report is N/A. now is the time in its title.
+// Writes the state of the devices once, for people, as the live view shows it:
+// what a device does not report is "-". now is the time in its title.
 void print_table(FILE *output, const char *host, time_t now, struct list_head *devices,
                  const struct nvtop_table_options *options);
 

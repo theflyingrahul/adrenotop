@@ -3,9 +3,14 @@
 What the GPU is doing and which program keeps it busy: load, clock, temperature, power and memory, with the processes below. One tool for Linux, macOS
 (with the Adreno driver of xnu-msm) and Windows, made for the Adreno X2-85 of a Snapdragon X2 laptop.
 
-    adrenotop           live, in the terminal (F1: help, F2: settings)
-    adrenotop -T        a table, once
-    adrenotop -s        the same as JSON
+![adrenotop](screenshot/adrenotop.png)
+
+(made-up values: `panelsTests show 110 34`)
+
+    adrenotop           live, in the terminal; h shows the keys
+    adrenotop -T        the same once, without the graphs
+    adrenotop -s        as JSON
+    adrenotop --classic nvtop's own interface, with its settings, for whom it suits better
 
 Where each value comes from on which system, and what is not there: [docs/snapdragon-x2.md](docs/snapdragon-x2.md).
 
@@ -17,7 +22,9 @@ nvtop, and nvtop's authors have nothing to do with it: please do not send them r
 - the GPUs of Windows, by its performance counters and `D3DKMT`,
 - macOS with the Adreno driver of xnu-msm,
 - the power and the resident memory of an Adreno on Linux,
-- `-T`, the table.
+- the screen: a frame of panels with bars, a history of the GPU beside that of the processors and the memory, and the processes; the live view and `-T`
+  are drawn by the same code (`src/panels.c`). Its arrangement follows the main screen of [nvitop](https://github.com/XuehaiPan/nvitop) by Xuehai Pan;
+  none of nvitop's code is in here.
 
 nvtop's support for other GPUs is still in the source and is not tested here. Its manual is [docs/nvtop.md](docs/nvtop.md). Files, functions and build
 targets keep nvtop's names so that its later changes can be merged; so does the format of the snapshots, which both programs read

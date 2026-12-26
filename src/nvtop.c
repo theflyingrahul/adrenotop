@@ -57,47 +57,52 @@ static void cont_handler(int signum) {
   signal_cont_received = 1;
 }
 
-static const char helpstring[] = "Usage: adrenotop [options]\n"
+static const char helpstring[] =
+                                 "Usage: adrenotop [options]\n"
+                                 "\n"
+                                 "Shows the GPU, its history and the programs that use it. Keys: h inside.\n"
                                  "\n"
                                  "Display:\n"
                                  "  -d, --delay=N               Refresh every N tenths of a second (10 = 1 s)\n"
+                                 "  -p, --no-plot               Without graphs\n"
+                                 "  -P, --no-processes          Without the processes\n"
+                                 "  -C, --no-color              Without colours (as NO_COLOR in the environment)\n"
+                                 "  -f, --freedom-unit          Temperatures in Fahrenheit\n"
+                                 "\n"
+                                 "Processes:\n"
+                                 "  -t, --type=TYPES            Only these types (comma separated):\n"
+                                 "                              graphics, compute, video, idle, unknown or all\n"
+                                 "      --user=NAME             Only this user's\n"
+                                 "  -U, --hide-user=NAMES       Not those of these users (comma separated)\n"
+                                 "\n"
+                                 "Once, or for other programs:\n"
+                                 "  -T, --table                 Print the devices and processes once\n"
+                                 "  -s, --snapshot              Print one JSON snapshot and exit\n"
+                                 "  -l, --loop                  Write JSON snapshots continuously (RFC 7464)\n"
+                                 "\n"
+                                 "nvtop's own interface:\n"
+                                 "      --classic               Use it. So does each of these options:\n"
                                  "  -c, --config-file=FILE      Load and save preferences at FILE\n"
-                                 "  -p, --no-plot               Hide history charts\n"
                                  "      --no-headers            Hide device headers\n"
-                                 "  -P, --no-processes          Hide the process list\n"
                                  "      --no-function-bar       Hide the main function bar\n"
-                                 "      --no-mouse              Leave mouse input to the terminal\n"
-                                 "  -C, --no-color              Use monochrome output\n"
                                  "  -u, --dynamic-memory-units  Scale process memory units automatically\n"
                                  "  -M, --system-memory         Show system RAM for shared-memory devices\n"
                                  "  -r, --reverse-abs           Show newest chart readings on the left\n"
-                                 "  -f, --freedom-unit          Show temperatures in Fahrenheit\n"
                                  "  -i, --gpu-info              Show clock domains and NVLink errors\n"
                                  "  -X, --all-info              Also show static specs and secondary clocks\n"
                                  "  -E, --encode-hide=SECONDS   Hide idle encoder/decoder meters after SECONDS\n"
                                  "                              (default 30; negative keeps them visible)\n"
                                  "  -L, --legacy-plot           Use legacy line-drawing charts\n"
                                  "  -B, --legacy-bars           Use bracketed utilization meters\n"
-                                 "      --amdgpu-pcie-bw        Read AMDGPU PCIe bandwidth (slow on older GPUs)\n"
-                                 "\n"
-                                 "Process filters:\n"
-                                 "  -t, --type=TYPES            Show only these process types (comma separated):\n"
-                                 "                              graphics, compute, video, idle, unknown or all\n"
-                                 "      --user=NAME             Show only this user's processes\n"
-                                 "  -U, --hide-user=NAMES       Hide these users' processes (comma separated)\n"
-                                 "\n"
-                                 "Output and replay:\n"
-                                 "  -T, --table                 Print the devices and processes once, as text\n"
-                                 "  -s, --snapshot              Print one JSON snapshot and exit\n"
-                                 "  -l, --loop                  Write JSON snapshots continuously (RFC 7464)\n"
                                  "  -R, --replay=PATH           Display a stream written by -l, from a file,\n"
                                  "                              a named pipe or - for stdin\n"
                                  "                              e.g. adrenotop -R <(ssh -n host adrenotop -l -d 10)\n"
+                                 "      --no-mouse              Leave mouse input to the terminal\n"
+                                 "      --amdgpu-pcie-bw        Read AMDGPU PCIe bandwidth (slow on older GPUs)\n"
                                  "\n"
                                  "  -h, --help                  Print this help and exit\n"
                                  "  -v, --version               Print the version and exit\n"
                                  "\n"
-                                 "Press F1 inside adrenotop for interactive help.\n"
                                  "See 'man adrenotop' for more information.\n";
 
 static const char originString[] = "Made from nvtop, https://github.com/Syllo/nvtop";
@@ -119,7 +124,7 @@ bool vendor_uses_npu_plots(const char *vendor_name) {
 }
 
 // Long-only options take a value past any short option character
-enum { OPT_USER = 256, OPT_NO_MOUSE, OPT_AMDGPU_PCIE_BW, OPT_NO_FUNCTION_BAR };
+enum { OPT_USER = 256, OPT_NO_MOUSE, OPT_AMDGPU_PCIE_BW, OPT_NO_FUNCTION_BAR, OPT_CLASSIC };
 
 static const struct option long_opts[] = {
     {.name = "delay", .has_arg = required_argument, .flag = NULL, .val = 'd'},
@@ -147,6 +152,7 @@ static const struct option long_opts[] = {
     {.name = "replay", .has_arg = required_argument, .flag = NULL, .val = 'R'},
     {.name = "type", .has_arg = required_argument, .flag = NULL, .val = 't'},
     {.name = "user", .has_arg = required_argument, .flag = NULL, .val = OPT_USER},
+    {.name = "classic", .has_arg = no_argument, .flag = NULL, .val = OPT_CLASSIC},
     {.name = "no-mouse", .has_arg = no_argument, .flag = NULL, .val = OPT_NO_MOUSE},
     {.name = "amdgpu-pcie-bw", .has_arg = no_argument, .flag = NULL, .val = OPT_AMDGPU_PCIE_BW},
     {.name = "hide-user", .has_arg = required_argument, .flag = NULL, .val = 'U'},
@@ -200,6 +206,9 @@ static void parse_command_line(int argc, char **argv, struct nvtop_cli_options *
       break;
     case 'C':
       cli->no_color = true;
+      break;
+    case OPT_CLASSIC:
+      cli->classic = true;
       break;
     case OPT_NO_MOUSE:
       cli->no_mouse = true;
@@ -544,5 +553,10 @@ int main(int argc, char **argv) {
     return run_snapshot_mode(&cli);
   if (cli.replay_path)
     return run_replay_mode(&cli);
-  return run_interactive_mode(&cli);
+  // What only nvtop's own interface has
+  if (cli.classic || cli.custom_config_file_path || cli.hide_headers || cli.hide_function_bar || cli.show_system_memory ||
+      cli.reverse_plot_direction || cli.legacy_plot || cli.legacy_bars || cli.encode_decode_timer_set || cli.show_gpu_info_bar ||
+      cli.show_all_info_bar || cli.dynamic_memory_units)
+    return run_interactive_mode(&cli);
+  return run_panels_mode(&cli);
 }

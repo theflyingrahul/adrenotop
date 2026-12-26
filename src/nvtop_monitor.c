@@ -27,7 +27,9 @@
 #include "nvtop/interface_options.h"
 #include "nvtop/json/nvtop_json.h"
 #include "nvtop/nvtop_modes.h"
+#include "nvtop/panels.h"
 #include "nvtop/table_writer.h"
+#include "nvtop/terminal.h"
 #include "nvtop/time.h"
 
 #include <fcntl.h>
@@ -96,9 +98,18 @@ static void raise_open_files_limit(void) {
 static void write_snapshot(FILE *output, const char *host, struct list_head *devices,
                            const struct nvtop_cli_options *cli) {
   if (cli->show_table) {
-    const struct nvtop_table_options options = {.fahrenheit = cli->use_fahrenheit,
-                                                .hide_processes = cli->hide_processes,
-                                                .process_filter = &cli->process_filter};
+    struct panel_host host_load;
+    const bool host_known = panels_host_read(&host_load);
+    const int terminal = nvtop_terminal_columns(fileno(output));
+    const struct nvtop_table_options options = {
+        .fahrenheit = cli->use_fahrenheit,
+        .hide_processes = cli->hide_processes,
+        .process_filter = &cli->process_filter,
+        .host = host_known ? &host_load : NULL,
+        // Lines much longer than this are hard to follow
+        .width = terminal <= 0 ? 100 : terminal > 120 ? 120 : (unsigned)terminal,
+        .color = terminal > 0 && !cli->no_color && !getenv("NO_COLOR"),
+        .plain = !nvtop_locale_is_utf8() || nvtop_terminal_is_linux_console()};
     print_table(output, host, time(NULL), devices, &options);
     return;
   }
@@ -115,6 +126,8 @@ static void write_snapshot(FILE *output, const char *host, struct list_head *dev
 // Apple GPUs take a second to measure
 int run_table_mode(const struct nvtop_cli_options *cli) {
   struct nvtop_cli_options table = *cli;
+  struct panel_host host;
+  (void)panels_host_read(&host); // the load is that from here to the table
   if (!table.update_interval_set) {
     table.update_interval_set = true;
     table.update_interval = 1100;

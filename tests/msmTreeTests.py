@@ -104,6 +104,56 @@ def run(nvtop, *arguments):
     return result.stdout
 
 
+def live(nvtop, holder):
+    """The live view in a terminal: it draws, follows the keys and the size, asks before it ends a process, and leaves the terminal in order"""
+    import fcntl, pty, select, struct, termios
+    pid, terminal = pty.fork()
+    if not pid:
+        os.environ["TERM"] = "xterm-256color"
+        os.environ["LC_ALL"] = "C.UTF-8"
+        os.execv(nvtop, [nvtop, "-d", "5"])
+
+    def size(rows, columns):
+        fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+        os.kill(pid, 28)  # SIGWINCH
+
+    def shown(seconds):
+        data, end = b"", time.time() + seconds
+        while time.time() < end:
+            if select.select([terminal], [], [], 0.05)[0]:
+                try:
+                    data += os.read(terminal, 65536)
+                except OSError:
+                    break
+        return data.decode("utf8", "replace")
+
+    size(34, 100)
+    text = shown(2.5)
+    check("the live view", [part for part in ("adrenotop", "Adreno X2-85", "Processes", "COMMAND", "sleep", "quit", "\u28ff") if part not in text], [])
+    os.write(terminal, b"h")
+    check("its help", "end the selected process" in shown(1), True)
+    os.write(terminal, b"h")
+    size(20, 60)
+    check("a terminal too small", "needs 66 columns" in shown(1.2), True)
+    size(24, 80)
+    check("large enough again", "Processes" in shown(1.2), True)
+    os.write(terminal, b"\x1bOA")  # Up: the first of the list
+    os.write(terminal, b"k")
+    check("a question first", f"({holder.pid})?" in shown(1), True)
+    os.write(terminal, b"n")
+    shown(0.7)
+    check("no: it goes on", holder.poll(), None)
+    os.write(terminal, b"k")
+    shown(0.5)
+    os.write(terminal, b"y")
+    shown(0.7)
+    check("yes: it was ended by SIGTERM", holder.poll(), -15)
+    os.write(terminal, b"q")
+    text = shown(1)
+    check("the terminal's own screen is back", "\x1b[?1049l" in text, True)
+    check("exit code of the live view", os.waitpid(pid, 0)[1], 0)
+
+
 def main(nvtop):
     base = tempfile.mkdtemp()
     subprocess.run(["mount", "-t", "tmpfs", "tmpfs", base], check=True)
@@ -143,9 +193,10 @@ def main(nvtop):
             check("a client without buffers", idle.get("gpu_mem_bytes_alloc"), 0)
         table = run(nvtop, "-T")
         print(table)
-        for part in ("Adreno (TM) X2-85", "Clock  760 of 1700 MHz", "54 C (slowdown 95 C)", "sleep 300"):
+        for part in (" Adreno X2-85 ", "760 / 1700 MHz", "54 \u00b0C", "sleep 300", " 40 %", "300 MiB"):
             check(f"the table has {part!r}", part in table, True)
-        check("no line is longer than 80 columns", max(len(line) for line in table.splitlines()), lambda width: width <= 80)
+        check("every line of the frame has 100 columns", {len(line) for line in table.splitlines()[1:]}, {100})
+        live(nvtop, holders[0])
         # As for a user who may not read the energy counter, and a kernel without devfreq and thermal zones
         for path in ("class/powercap", "class/devfreq", "class/thermal"):
             os.rename(f"{sysfs}/{path}", f"{sysfs}/{path}.away")
@@ -153,7 +204,7 @@ def main(nvtop):
         for key in ("power_draw", "gpu_clock", "temp"):
             check(f"{key} without its source", device.get(key), None)
         table = run(nvtop, "-T", "-P")
-        check("what is not known is N/A", all(part in table for part in ("Temperature  N/A", "Power  N/A", "Clock  N/A of 1700 MHz")), True)
+        check("what is not known", [line.split("Clock")[1].split() for line in table.splitlines() if "Clock" in line][0], ["-", "Temp", "-", "\u2502"])
         print(table)
     finally:
         for holder in holders:

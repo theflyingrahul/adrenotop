@@ -24,6 +24,8 @@
 
 #ifndef _WIN32
 #include <langinfo.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 #endif
 #include <stdbool.h>
 #include <stdlib.h>
@@ -46,6 +48,16 @@ static inline bool nvtop_locale_is_utf8(void) {
 static inline bool nvtop_terminal_is_linux_console(void) {
   const char *term = getenv("TERM");
   return term && (strcmp(term, "linux") == 0 || strncmp(term, "linux-", 6) == 0);
+}
+
+// The width of the terminal that the file is, 0 if it is none
+static inline int nvtop_terminal_columns(int file) {
+#ifdef _WIN32
+  return nvtop_windows_console_columns(file);
+#else
+  struct winsize size;
+  return isatty(file) && ioctl(file, TIOCGWINSZ, &size) == 0 && size.ws_col ? size.ws_col : isatty(file) ? 80 : 0;
+#endif
 }
 
 #endif // NVTOP_TERMINAL_H_

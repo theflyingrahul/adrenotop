@@ -50,7 +50,7 @@ if(WIN32)
 else()
   set(nvtop_replay_sources nvtop_replay.c)
 endif()
-add_executable(nvtop nvtop.c nvtop_monitor.c table_writer.c ${nvtop_replay_sources} ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
+add_executable(nvtop nvtop.c nvtop_monitor.c table_writer.c panels.c panels_host.c panels_live.c ${nvtop_replay_sources} ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
 
 if(NVTOP_BUILD_LAYOUT_PREVIEW)
   add_executable(nvtop-layout-preview
@@ -219,6 +219,7 @@ if(WINDOWS_SUPPORT)
   target_link_libraries(nvtop PRIVATE pdh cfgmgr32 psapi advapi32 user32 winpthread)
   set_source_files_properties(get_process_info_windows.c extract_gpuinfo_windows.c
     PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
+  set_source_files_properties(panels_host.c PROPERTIES COMPILE_DEFINITIONS NVTOP_WITH_WINDOWS_H)
   # One file that runs without the MSYS2 it was built with
   target_link_options(nvtop PRIVATE -static)
 endif()

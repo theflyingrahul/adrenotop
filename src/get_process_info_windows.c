@@ -164,6 +164,16 @@ int nvtop_windows_console_resized(void) {
   return resized;
 }
 
+int nvtop_windows_console_columns(int file) {
+  HANDLE console = (HANDLE)_get_osfhandle(file);
+  CONSOLE_SCREEN_BUFFER_INFO info;
+  DWORD mode;
+  if (!GetConsoleMode(console, &mode) || !GetConsoleScreenBufferInfo(console, &info))
+    return 0;
+  (void)SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+  return info.srWindow.Right - info.srWindow.Left + 1;
+}
+
 void nvtop_windows_console_utf8(void) { SetConsoleOutputCP(CP_UTF8); }
 
 int nvtop_windows_rename(const char *from, const char *to) {
