@@ -284,6 +284,21 @@ static struct gpu_process *process_entry_for(struct gpu_info *gpu_info, unsigned
   return &gpu_info->processes[process_index];
 }
 
+// systemd and its login service keep the devices of a session open for the
+// compositor: a client they share with it is the compositor's.
+static bool keeps_devices_for_others(int pid_dir_fd, unsigned pid) {
+  static const char login_service[] = "systemd-logind\n";
+  char name[sizeof(login_service)];
+  if (pid == 1)
+    return true;
+  int name_fd = openat(pid_dir_fd, "comm", O_RDONLY);
+  if (name_fd < 0)
+    return false;
+  ssize_t length = read(name_fd, name, sizeof(name));
+  close(name_fd);
+  return length == (ssize_t)sizeof(login_service) - 1 && !memcmp(name, login_service, sizeof(login_service) - 1);
+}
+
 // Increment for the number device FD tracked per process
 // 8 has been experimentally selected for being small while avoiding multiple allocations in most common cases
 #define FD_LINEAR_REALLOC_INC 8
@@ -314,14 +329,33 @@ void processinfo_sweep_fdinfos(void) {
     dev_t node;
   } *seen_fds = NULL;
 
+  // Processes looked at after all others, see keeps_devices_for_others()
+  char last_pids[4][16];
+  unsigned last_pids_count = 0, last_pids_done = 0;
+  bool all_listed = false;
+
   struct dirent *proc_dent;
   while (true) {
-    errno = 0;
-    proc_dent = readdir(proc_dir);
-    if (!proc_dent) {
-      if (errno)
-        scan_failed = true;
-      break;
+    const char *pid_name;
+    if (!all_listed) {
+      errno = 0;
+      proc_dent = readdir(proc_dir);
+      if (!proc_dent) {
+        if (errno)
+          scan_failed = true;
+        all_listed = true;
+      }
+    }
+    if (all_listed) {
+      if (last_pids_done == last_pids_count)
+        break;
+      pid_name = last_pids[last_pids_done++];
+    } else {
+      if (proc_dent->d_type != DT_DIR)
+        continue;
+      if (!isdigit(proc_dent->d_name[0]))
+        continue;
+      pid_name = proc_dent->d_name;
     }
     int pid_dir_fd = -1, fd_dir_fd = -1;
     DIR *fd_dir = NULL;
@@ -329,19 +363,14 @@ void processinfo_sweep_fdinfos(void) {
     struct dirent *fd_dent;
     unsigned int client_pid;
 
-    if (proc_dent->d_type != DT_DIR)
-      continue;
-    if (!isdigit(proc_dent->d_name[0]))
-      continue;
-
-    pid_dir_fd = openat(dirfd(proc_dir), proc_dent->d_name, O_DIRECTORY);
+    pid_dir_fd = openat(dirfd(proc_dir), pid_name, O_DIRECTORY);
     if (pid_dir_fd < 0) {
       if (!fdinfo_error_is_skippable())
         scan_failed = true;
       continue;
     }
 
-    client_pid = atoi(proc_dent->d_name);
+    client_pid = atoi(pid_name);
     if (!client_pid)
       goto next;
     for (unsigned callback_idx = 0; callback_idx < registered_callback_entries; ++callback_idx)
@@ -351,6 +380,12 @@ void processinfo_sweep_fdinfos(void) {
     if (fd_dir_fd < 0) {
       if (!fdinfo_error_is_skippable())
         scan_failed = true;
+      goto next;
+    }
+
+    if (!all_listed && last_pids_count < sizeof(last_pids) / sizeof(*last_pids) &&
+        keeps_devices_for_others(pid_dir_fd, client_pid)) {
+      snprintf(last_pids[last_pids_count++], sizeof(*last_pids), "%u", client_pid);
       goto next;
     }
 
@@ -417,8 +452,8 @@ void processinfo_sweep_fdinfos(void) {
       }
 
       // Account for each device client once, in the first process found holding
-      // it. This must happen before invoking the callback: callbacks are
-      // stateful, updating per-client caches from engine counters and merging
+      // it; those that keep devices for others come last.
+      // This must happen before invoking the callback: callbacks are stateful, updating per-client caches from engine counters and merging
       // the client's memory into a process entry. A duplicate would update the
       // cache twice and double-count usage or memory. The client id also lets
       // the sweep attribute the metrics to one process and list the other

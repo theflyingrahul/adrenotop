@@ -4,11 +4,12 @@ mount namespace of its own.
 
     msmTreeTests.py NVTOP FAKE_LIBDRM_DIRECTORY
 
-Three processes hold the render node. Their fdinfo is written as drivers/gpu/drm/msm/msm_gpu.c (msm_gpu_show_fdinfo) and
-drm_show_memory_stats() print it; a thread moves the engine times and the energy counter on as a real load would.
+Three processes hold the render node, and one named as systemd's login service holds the first one's client too.
+Their fdinfo is written as drivers/gpu/drm/msm/msm_gpu.c (msm_gpu_show_fdinfo) and drm_show_memory_stats() print it; a thread moves the engine times and the energy counter on as a real load would.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,6 +160,9 @@ def main(nvtop):
     subprocess.run(["mount", "-t", "tmpfs", "tmpfs", base], check=True)
     info, sysfs = f"{base}/fdinfo", f"{base}/sys"
     tree(sysfs)
+    # Started first, so that /proc lists it before the program it keeps the device for
+    shutil.copy(shutil.which("sleep"), f"{base}/systemd-logind")
+    keeper = subprocess.Popen(["sleep", "300"], executable=f"{base}/systemd-logind", stdin=open("/dev/full"), stdout=subprocess.DEVNULL)
     holders = [subprocess.Popen(["sleep", "300"], stdin=open("/dev/full"), stdout=subprocess.DEVNULL) for _ in range(3)]
     mib = 1024
     clients = {
@@ -166,10 +170,11 @@ def main(nvtop):
         f"{holders[1].pid}/0": (12, 0.15, f"{80 * mib} KiB", f"{100 * mib} KiB", f"{150 * mib} KiB"),
         f"{holders[2].pid}/0": (13, 0.0, "0", "0", None),
     }
+    clients[f"{keeper.pid}/0"] = clients[f"{holders[0].pid}/0"]
     wrap = 262143328850
     # The counter starts again at 0 during the first run
     Load(info, f"{sysfs}/class/powercap/qcom-spel:0:0:1/energy_uj", clients, 7.5, wrap - 3_000_000, wrap).start()
-    for holder in holders:
+    for holder in (keeper, *holders):
         subprocess.run(["mount", "--bind", f"{info}/{holder.pid}", f"/proc/{holder.pid}/fdinfo"], check=True)
     subprocess.run(["mount", "--bind", sysfs, "/sys"], check=True)
     try:
@@ -184,8 +189,9 @@ def main(nvtop):
             check("load, the sum of the processes", device.get("gpu_util"), near(55, 4))
             check("memory: what each has alone and the largest shared part once", device.get("mem_used"), 350 * mib * 1024)
             processes = {process["pid"]: process for process in device["processes"]}
-            check("processes", sorted(processes), sorted(holder.pid for holder in holders))
+            check("processes", sorted(processes), sorted(holder.pid for holder in (keeper, *holders)))
             busy, less, idle = (processes[holder.pid] for holder in holders)
+            check("the login service has nothing of its own", [processes[keeper.pid].get(key) for key in ("gpu_usage", "gpu_mem_bytes_alloc")], [None, None])
             check("load of the first", busy.get("gpu_usage"), near(40, 3))
             check("load of the second", less.get("gpu_usage"), near(15, 3))
             check("load of the third", idle.get("gpu_usage"), 0)
@@ -207,7 +213,7 @@ def main(nvtop):
         check("what is not known", [line.split("Clock")[1].split() for line in table.splitlines() if "Clock" in line][0], ["-", "Temp", "-", "\u2502"])
         print(table)
     finally:
-        for holder in holders:
+        for holder in (keeper, *holders):
             holder.kill()
     print(f"{checks} checks, {failures} failed")
     return 1 if failures else 0

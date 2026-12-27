@@ -433,6 +433,33 @@ int main(void) {
   // Both do what the client does
   for (unsigned i = 0; i < devices[INTEL].processes_count; ++i)
     CHECK(devices[INTEL].processes[i].type == gpu_process_graphical);
+
+  // systemd (process 1) and its login service keep the devices of a session
+  // open: the client goes to the process they do it for, in any order.
+  CHECK(make_directory("proc/1") && make_directory("proc/1/fd") && make_directory("proc/1/fdinfo"));
+  CHECK(write_fixture("proc/1/fd/3", "128"));
+  CHECK(write_fixture("proc/1/fdinfo/3", "drm-client-id:\t7\nIntel 64\n"));
+  for (unsigned service = 0; service < 2; ++service) {
+    CHECK(write_fixture(service ? "proc/4194401/comm" : "proc/4194400/comm", "systemd-logind\n"));
+    CHECK(write_fixture(service ? "proc/4194400/comm" : "proc/4194401/comm", "systemd-logind2\n"));
+    sweep();
+    CHECK(all_succeeded());
+    CHECK(devices[INTEL].processes_count == 3);
+    for (unsigned i = 0; i < 3; ++i)
+      CHECK(!!GPUINFO_PROCESS_FIELD_VALID(&devices[INTEL].processes[i], gpu_memory_usage) ==
+            (devices[INTEL].processes[i].pid == (service ? 4194400 : 4194401)));
+  }
+  // Held by no other process, it is still accounted for, once.
+  CHECK(write_fixture("proc/4194400/fd/3", "not a device") && write_fixture("proc/4194400/fd/4", "not a device"));
+  sweep();
+  CHECK(devices[INTEL].processes_count == 2);
+  CHECK(!!GPUINFO_PROCESS_FIELD_VALID(&devices[INTEL].processes[0], gpu_memory_usage) !=
+        !!GPUINFO_PROCESS_FIELD_VALID(&devices[INTEL].processes[1], gpu_memory_usage));
+  CHECK(write_fixture("proc/4194400/fd/3", "128") && write_fixture("proc/4194400/fd/4", "128"));
+  CHECK(remove_fixture("proc/4194400/comm") && remove_fixture("proc/4194401/comm"));
+  CHECK(remove_fixture("proc/1/fd/3") && remove_fixture("proc/1/fdinfo/3"));
+  CHECK(remove_fixture("proc/1/fd") && remove_fixture("proc/1/fdinfo") && remove_fixture("proc/1"));
+
   CHECK(write_fixture("proc/4194401/fdinfo/3", "drm-client-id:\t8\nIntel 16\n"));
   sweep();
   CHECK(devices[INTEL].processes_count == 2);
