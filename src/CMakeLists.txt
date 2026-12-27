@@ -50,7 +50,7 @@ if(WIN32)
 else()
   set(nvtop_replay_sources nvtop_replay.c)
 endif()
-add_executable(nvtop nvtop.c nvtop_monitor.c table_writer.c panels.c panels_host.c panels_live.c ${nvtop_replay_sources} ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
+add_executable(nvtop nvtop.c nvtop_monitor.c table_writer.c panels.c panels_host.c panels_video.c panels_live.c ${nvtop_replay_sources} ${nvtop_snapshot_reader_sources} ${nvtop_interface_sources} ${nvtop_process_info_sources})
 
 if(NVTOP_BUILD_LAYOUT_PREVIEW)
   add_executable(nvtop-layout-preview

@@ -381,14 +381,44 @@ static void put_metric(struct panel_canvas *canvas, unsigned row, unsigned colum
 
 static int in_unit(unsigned celsius, bool fahrenheit) { return (int)(fahrenheit ? (celsius * 9 + 2) / 5 + 32 : celsius); }
 
-// Whether a device has a third row: its engines, the clock of its memory
-static bool device_details(const struct gpu_info *device) {
-  return device->dynamic_info.engines_known || device->dynamic_info.heat_limit > 0.f ||
+// The video unit of the machine stands with the first device. NULL: not with this one
+static const struct panel_video *video_beside(const struct panels_view *view, unsigned index) {
+  return !index && view->host && view->host->video.state != panel_video_unknown ? &view->host->video : NULL;
+}
+
+// "Video on  decode mpv  encode ffmpeg"; "dec", "enc" in a narrow terminal
+static void put_video(struct panel_canvas *canvas, unsigned row, unsigned column, unsigned room, const struct panel_video *video) {
+  const struct {
+    const char *what, *program;
+  } uses[] = {{"decode", video->decoding}, {"encode", video->encoding}};
+  const unsigned end = column + room, label = room < 40 ? 3 : 6;
+  const bool on = video->state == panel_video_on, both = video->decoding[0] && video->encoding[0];
+  column += put_text(canvas, row, column, 5, panel_faint, "Video") + 1;
+  column += put_text(canvas, row, column, 3, on ? panel_text : panel_faint, on ? "on" : "off") + 2;
+  if (on && !video->decoding[0] && !video->encoding[0])
+    put_text(canvas, row, column, end - column, panel_faint, "no program seen");
+  for (unsigned i = 0; on && i < ARRAY_SIZE(uses); ++i) {
+    if (!uses[i].program[0] || column + label + 1 + 3 > end)
+      continue;
+    column += put_text(canvas, row, column, label, panel_faint, uses[i].what) + 1;
+    unsigned most = end - column;
+    // The first of two leaves the second what it needs, or half
+    if (both && !i && most > label + 3) {
+      const unsigned names = most - label - 3, second = text_columns(uses[1].program);
+      most = second < names / 2 ? names - second : names - names / 2;
+    }
+    column += put_text(canvas, row, column, most, panel_text, uses[i].program) + 2;
+  }
+}
+
+// Whether a device has a third row: its engines, the clock of its memory, the video unit beside it
+static bool device_details(const struct gpu_info *device, const struct panel_video *video) {
+  return video || device->dynamic_info.engines_known || device->dynamic_info.heat_limit > 0.f ||
          GPUINFO_DYNAMIC_FIELD_VALID(&device->dynamic_info, mem_clock_speed);
 }
 
 static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned middle, unsigned index, const struct gpu_info *device,
-                         bool fahrenheit) {
+                         const struct panel_video *video, bool fahrenheit) {
   const struct gpuinfo_static_info *fixed = &device->static_info;
   const struct gpuinfo_dynamic_info *now = &device->dynamic_info;
   const unsigned end = canvas->width - 1;
@@ -461,7 +491,7 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
     snprintf(text, sizeof(text), turns ? "%u RPM" : "%u %%", turns ? now->fan_rpm : now->fan_speed);
     put_metric(canvas, row + 2, second, 4, 8, "Fan", text, panel_text);
   }
-  if (!device_details(device))
+  if (!device_details(device, video))
     return;
   column = 2;
   if (now->engines_known) {
@@ -475,6 +505,8 @@ static void device_panel(struct panel_canvas *canvas, unsigned row, unsigned mid
       put_text(canvas, row + 3, column, 6, engines[i].load >= .05f ? load_style(engines[i].load) : panel_faint, text);
       column += 7;
     }
+  } else if (video) {
+    put_video(canvas, row + 3, column, room, video);
   }
   if (GPUINFO_DYNAMIC_FIELD_VALID(now, mem_clock_speed)) {
     snprintf(text, sizeof(text), "%u MHz", now->mem_clock_speed);
@@ -699,7 +731,7 @@ bool panels_compose(struct panel_canvas *canvas, struct panels_view *view, unsig
   const bool listed = view->processes != NULL || view->help;
   const unsigned around = 2 + (view->keys ? 1 : 0);
   list_for_each_entry(device, view->devices, list) {
-    const unsigned rows = device_details(device) ? 4 : 3;
+    const unsigned rows = device_details(device, video_beside(view, all_devices)) ? 4 : 3;
     if (devices == all_devices && (!height || !devices || around + device_rows + rows + (listed ? 3 : 0) <= height)) {
       device_rows += rows;
       devices++;
@@ -764,7 +796,7 @@ bool panels_compose(struct panel_canvas *canvas, struct panels_view *view, unsig
     if (index == devices)
       break;
     draw_row(canvas, row, 0, end);
-    row += device_details(device) ? 4 : 3;
+    row += device_details(device, video_beside(view, index)) ? 4 : 3;
     index++;
   }
   if (host_rows)
@@ -786,8 +818,9 @@ bool panels_compose(struct panel_canvas *canvas, struct panels_view *view, unsig
   list_for_each_entry(device, view->devices, list) {
     if (index == devices)
       break;
-    device_panel(canvas, row, middle, index++, device, view->fahrenheit);
-    row += device_details(device) ? 4 : 3;
+    const struct panel_video *video = video_beside(view, index);
+    device_panel(canvas, row, middle, index++, device, video, view->fahrenheit);
+    row += device_details(device, video) ? 4 : 3;
   }
   if (!devices)
     put_text(canvas, 2, 4, width - 6, panel_text, "No GPU to monitor");

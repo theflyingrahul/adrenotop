@@ -12,12 +12,20 @@ One tool on the three systems of the HP OmniBook 5. `adrenotop` is the live view
 | Fan | N/A | SMC key `F0Ac`, the machine's only fan | N/A: no interface of Windows has it, the driver says 0 |
 | Memory in use | the processes' resident memory, shared buffers once | `Alloc system memory` | counter `GPU Adapter Memory` |
 | Engines | N/A | N/A | counter `GPU Engine`: 3D, compute, video |
+| Video unit (Iris) | on or off, and the programs that have its decoder and encoder open; no load, see below | N/A | in `Engines`, the busiest of its engines |
 | Limit by heat | N/A | N/A | counter `Thermal Zone Information`, `% Passive Limit` |
 | Power of the computer | N/A | N/A | counter `Energy Meter(system)` |
 | Load of a process | `drm-engine-gpu` | `AppUsage`, `accumulatedGPUTime` | counter `GPU Engine` |
 | Memory of a process | `drm-resident-memory` | `ResourceBytes` + `SurfaceBytes` of its client | counter `GPU Process Memory`, local and non-local usage |
 
 The power is the SoC's own count of energy (SPEL) in all three cases.
+
+## The video unit on Linux
+
+`Video on  decode mpv  encode ffmpeg`, in the live view and in `-T` (not in the JSON, whose format is nvtop's). On or off is the driver's
+`power/runtime_status`; the programs are those that have the devices `qcom-iris-decoder` and `qcom-iris-encoder` open, looked for only while the unit is on.
+Programs of other users need root to be seen. The unit stays on for a moment after the last picture, and a program can have it open and wait: neither is a
+load. The driver counts none.
 
 ## Power on Linux without root
 

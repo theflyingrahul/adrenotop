@@ -49,10 +49,18 @@ struct panel_history {
   unsigned count, next;
 };
 
+// The video unit beside the GPU, where the system has it as a device of its own (Linux)
+enum panel_video_state { panel_video_unknown, panel_video_off, panel_video_on };
+struct panel_video {
+  enum panel_video_state state;
+  char decoding[40], encoding[40]; // the programs that have it open, as "mpv" or "mpv +1"; empty: none that this user may see
+};
+
 struct panel_host {
   float cpu; // percent, below 0: not known
   unsigned long long memory_used, memory_total;
   float power; // watts that the whole machine takes, below 0: not known
+  struct panel_video video;
 };
 
 enum panel_sort { panel_sort_gpu, panel_sort_gpu_memory, panel_sort_cpu, panel_sort_memory, panel_sort_pid, panel_sort_count };
@@ -112,6 +120,8 @@ void panels_devices_load(struct list_head *devices, float *gpu, float *gpu_memor
 
 // panels_host.c: false if nothing is known. The load is that since the last call.
 bool panels_host_read(struct panel_host *host);
+// panels_video.c, called by it
+void panels_video_read(struct panel_video *video);
 
 // The program of a process without its directories, for a question about it
 void panels_program_name(const struct gpu_process *process, char *name, size_t size);

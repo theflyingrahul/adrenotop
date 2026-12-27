@@ -124,6 +124,7 @@ bool panels_host_read(struct panel_host *host) {
     last_all = all;
   }
   const bool sized = read_memory(host);
+  panels_video_read(&host->video);
 #ifdef _WIN32
   read_power(host);
 #endif

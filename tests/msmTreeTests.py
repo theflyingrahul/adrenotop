@@ -9,7 +9,6 @@ Their fdinfo is written as drivers/gpu/drm/msm/msm_gpu.c (msm_gpu_show_fdinfo) a
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,6 +72,11 @@ def tree(sysfs, energy=True):
         write(f"{path}/trip_point_0_temp", "95000\n")
         write(f"{path}/trip_point_1_type", "critical\n")
         write(f"{path}/trip_point_1_temp", "115000\n")
+    # The video unit, and a camera that is not one. /dev/zero and /dev/random stand for its decoder and encoder
+    for number, name, node in ((0, "qcom-iris-decoder", "1:5"), (1, "qcom-iris-encoder", "1:8"), (2, "msm_vfe0_video0", "1:3")):
+        write(f"{sysfs}/class/video4linux/video{number}/name", name + "\n")
+        write(f"{sysfs}/class/video4linux/video{number}/dev", node + "\n")
+        write(f"{sysfs}/class/video4linux/video{number}/device/power/runtime_status", "suspended\n" if number < 2 else "active\n")
     if energy:
         for number, name in enumerate(("cl0", "igpu")):
             zone = f"{sysfs}/class/powercap/qcom-spel:0:0:{number}"
@@ -155,14 +159,53 @@ def live(nvtop, holder):
     check("exit code of the live view", os.waitpid(pid, 0)[1], 0)
 
 
+def video(nvtop, sysfs):
+    """The line of the video unit, by its state and by who has it open"""
+    def shown():
+        table = run(nvtop, "-T")
+        print("\n".join(table.splitlines()[:5]))
+        lines = [line for line in table.splitlines() if "Video" in line]
+        return [" ".join(line.split("\u2502")[1].split()) for line in lines]
+
+    def state(text):
+        for number in range(2):
+            write(f"{sysfs}/class/video4linux/video{number}/device/power/runtime_status", text + "\n")
+
+    def program(**files):
+        return subprocess.Popen(["/usr/bin/sleep", "300"], **files)
+
+    programs = [program(stdin=open("/dev/zero"), stderr=open("/dev/null"))]
+    try:
+        check("the video unit off, with a program that waits", shown(), ["Video off"])
+        state("active")
+        check("a decode", shown(), ["Video on decode sleep"])
+        programs += [program(stdin=open("/dev/zero"), stdout=open("/dev/zero")), program(stdin=open("/dev/random"))]
+        check("two decodes, an encode", shown(), ["Video on decode sleep +1 encode sleep"])
+    finally:
+        for one in programs:
+            one.kill()
+            one.wait()
+    check("on with no program", shown(), ["Video on no program seen"])
+    state("unsupported")
+    check("a kernel without the state", shown(), [])
+    os.rename(f"{sysfs}/class/video4linux", f"{sysfs}/class/video4linux.away")
+    check("no video unit", shown(), [])
+    os.rename(f"{sysfs}/class/video4linux.away", f"{sysfs}/class/video4linux")
+    state("suspended")
+
+
 def main(nvtop):
     base = tempfile.mkdtemp()
     subprocess.run(["mount", "-t", "tmpfs", "tmpfs", base], check=True)
     info, sysfs = f"{base}/fdinfo", f"{base}/sys"
     tree(sysfs)
-    # Started first, so that /proc lists it before the program it keeps the device for
-    shutil.copy(shutil.which("sleep"), f"{base}/systemd-logind")
-    keeper = subprocess.Popen(["sleep", "300"], executable=f"{base}/systemd-logind", stdin=open("/dev/full"), stdout=subprocess.DEVNULL)
+    # Started first, so that /proc lists it before the program it keeps the device for. It takes the name itself: a copy of sleep under
+    # another name does not run where one program is all of coreutils
+    keeper = subprocess.Popen([sys.executable, "-c", "import time; open('/proc/self/comm', 'w').write('systemd-logind'); print(flush=True); time.sleep(300)"],
+                              stdin=open("/dev/full"), stdout=subprocess.PIPE)
+    keeper.stdout.readline()
+    with open(f"/proc/{keeper.pid}/comm") as name:
+        check("the name of the login service's stand-in", name.read(), "systemd-logind\n")
     holders = [subprocess.Popen(["sleep", "300"], stdin=open("/dev/full"), stdout=subprocess.DEVNULL) for _ in range(3)]
     mib = 1024
     clients = {
@@ -202,6 +245,7 @@ def main(nvtop):
         for part in (" Adreno X2-85 ", "760 / 1700 MHz", "54 \u00b0C", "sleep 300", "300 MiB"):
             check(f"the table has {part!r}", part in table, True)
         check("every line of the frame has 100 columns", {len(line) for line in table.splitlines()[1:]}, {100})
+        video(nvtop, sysfs)
         live(nvtop, holders[0])
         # As for a user who may not read the energy counter, and a kernel without devfreq and thermal zones
         for path in ("class/powercap", "class/devfreq", "class/thermal"):

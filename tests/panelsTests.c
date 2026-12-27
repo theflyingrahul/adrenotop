@@ -117,7 +117,7 @@ static void check_frame(const struct panel_canvas *canvas, unsigned bottom, cons
 
 static void check_sizes(void) {
   static struct panel_history history;
-  static const struct panel_host host = {.cpu = 37.f, .memory_used = 14ull << 30, .memory_total = 32ull << 30};
+  static struct panel_host host = {.cpu = 37.f, .memory_used = 14ull << 30, .memory_total = 32ull << 30};
   for (unsigned i = 0; i < 700; ++i)
     panels_history_add(&history, (float)(i * 7 % 101), i % 5 ? (float)(i % 100) : -1.f, &host);
   static const unsigned widths[] = {66, 67, 79, 80, 81, 91, 92, 99, 100, 101, 120, 133, 200, 317};
@@ -129,6 +129,11 @@ static void check_sizes(void) {
         for (unsigned height = 0; height <= 90; height = height ? height + 1 : panels_min_rows) {
           for (unsigned variant = 0; variant < 4; ++variant) {
             unsigned count, page = 0;
+            host.video = (struct panel_video){.state = (enum panel_video_state)((height + w) % 3)};
+            if (height & 4)
+              snprintf(host.video.decoding, sizeof(host.video.decoding), "%s", height & 1 ? "\xE5\x9B\xBE\xE5\xBD\xA2\xE5\x9B\xBE\xE5\xBD\xA2 with a long name +12" : "mpv");
+            if (height & 8)
+              snprintf(host.video.encoding, sizeof(host.video.encoding), "%s", height & 2 ? "another program with a name +3" : "ffmpeg");
             struct panel_process *list = panels_processes(&devices, NULL, (enum panel_sort)(height % panel_sort_count), &count);
             struct panels_view view = {.host_name = "a-host", .devices = &devices, .host = variant == 3 ? NULL : &host, .history = variant && height ? &history : NULL,
                                        .interval = 1000, .processes = list, .process_count = count, .selected = variant == 1 ? (int)(height * 3) : -1,
@@ -247,6 +252,29 @@ int main(int argc, char **argv) {
   text = table(&devices, (struct nvtop_table_options){.width = 80});
   check(strstr(text, "GPU not known") && strstr(text, "MEM not known") && !strstr(text, "Computer"), "nothing known", text);
   free(text);
+
+  // The video unit: with the first device, only where there is one, and without its programs while it is off
+  static const struct {
+    struct panel_video video;
+    unsigned width;
+    const char *shown;
+  } videos[] = {{{panel_video_on, "mpv", "ffmpeg +1"}, 100, "\u2502 Video on  decode mpv  encode ffmpeg +1  "},
+                {{panel_video_on, "mpv", ""}, 100, "\u2502 Video on  decode mpv   "},
+                {{panel_video_on, "", "ffmpeg"}, 66, "\u2502 Video on  enc ffmpeg   "},
+                {{panel_video_on, "gst-launch-1.0", "ffmpeg"}, 66, "\u2502 Video on  dec gst-l  enc ffmpe"},
+                {{panel_video_on, "", ""}, 66, "\u2502 Video on  no program seen "},
+                {{panel_video_off, "mpv", ""}, 100, "\u2502 Video off   "},
+                {{panel_video_unknown, "mpv", ""}, 100, NULL}};
+  for (unsigned i = 0; i < sizeof(videos) / sizeof(videos[0]); ++i) {
+    struct panel_host with_video = host;
+    with_video.video = videos[i].video;
+    make_devices(&devices, 2, 1, 0);
+    text = table(&devices, (struct nvtop_table_options){.width = videos[i].width, .host = &with_video});
+    const char *video = strstr(text, "Video"), *second = strstr(text, " 1  a ");
+    check(videos[i].shown ? strstr(text, videos[i].shown) && second && video < second && !strstr(second, "Video") : !video, "the video unit", text);
+    check(videos[i].video.state == panel_video_on || !strstr(text, "mpv"), "no programs of a unit that is off", text);
+    free(text);
+  }
 
   // Without processes, with colours, in ASCII
   make_devices(&devices, 2, 3, 0x1FF);

@@ -182,6 +182,7 @@ if(BUILD_TESTING AND NVTOP_BUILD_LAYOUT_PREVIEW AND UNIX)
         ${PROJECT_SOURCE_DIR}/src/table_writer.c
         ${PROJECT_SOURCE_DIR}/src/panels.c
         ${PROJECT_SOURCE_DIR}/src/panels_host.c
+        ${PROJECT_SOURCE_DIR}/src/panels_video.c
         ${PROJECT_SOURCE_DIR}/src/panels_live.c
         ${PROJECT_SOURCE_DIR}/src/nvtop_replay.c
         ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
@@ -213,6 +214,7 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     ${PROJECT_SOURCE_DIR}/src/table_writer.c
     ${PROJECT_SOURCE_DIR}/src/panels.c
     ${PROJECT_SOURCE_DIR}/src/panels_host.c
+    ${PROJECT_SOURCE_DIR}/src/panels_video.c
     ${PROJECT_SOURCE_DIR}/src/panels_live.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
@@ -285,6 +287,7 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     ${PROJECT_SOURCE_DIR}/src/table_writer.c
     ${PROJECT_SOURCE_DIR}/src/panels.c
     ${PROJECT_SOURCE_DIR}/src/panels_host.c
+    ${PROJECT_SOURCE_DIR}/src/panels_video.c
     ${PROJECT_SOURCE_DIR}/src/panels_live.c
     ${PROJECT_SOURCE_DIR}/src/json/snapshot_reader.c
     ${PROJECT_SOURCE_DIR}/src/json/cJSON.c
