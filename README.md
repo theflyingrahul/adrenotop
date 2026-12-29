@@ -37,7 +37,7 @@ targets keep nvtop's names so that its later changes can be merged; so does the 
 | | |
 | --- | --- |
 | Windows on Snapdragon X | no speed of the fan: Windows has none to give on these laptops. No signal but "end" for a process |
-| Linux | tested with a made-up Adreno only; the power needs root |
+| Linux | works on an Adreno X2-85 (kernel 7.4, December 2026), no other tried; the power needs root; the video unit is on or off, without a load |
 | macOS | the new screen was not run there yet |
 | NPU | not shown |
 | States of the GPU by name | neither Windows nor the drivers here have them: the clock tells |
